@@ -38,9 +38,9 @@ export function Tracker({ clusterId, category, tags }: { clusterId?: number; cat
   return null;
 }
 
-export function OutLink({ href, clusterId, source, kind, children, className }: { href: string; clusterId: number; source: string; kind: string; children: React.ReactNode; className?: string }) {
+export function OutLink({ href, clusterId, source, kind, children, className, style }: { href: string; clusterId: number; source: string; kind: string; children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={className}
+    <a href={href} target="_blank" rel="noopener noreferrer" className={className} style={style}
       onClick={() => track({ type: "source_click", cluster_id: clusterId, target: source, meta: { kind, url: href } }, true)}>
       {children}
     </a>
