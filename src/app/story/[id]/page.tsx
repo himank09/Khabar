@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getRelated, getStory } from "@/lib/queries";
 import { CoverageBar, Favicon, VerifyMeter, VerifyPill } from "@/components/Badges";
+import { TrustPanel } from "@/components/TrustPanel";
+import { sql } from "@/lib/db";
 import { OutLink, Tracker } from "@/components/Tracker";
 import { StoryBody } from "@/components/StoryBody";
 import { StoryCard } from "@/components/StoryCard";
@@ -40,6 +42,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   if (!data) notFound();
   const { cluster: c, items } = data;
   const related = await getRelated(id, c.tags, c.category);
+  const [trustExtra] = await sql<{ trust_llm: import("@/lib/trust/engine").LlmTrust | null; factcheck: import("@/lib/trust/engine").FactCheckHit[] | null }[]>`select trust_llm, factcheck from clusters where id = ${id}`;
   const outlets = items.filter((i) => i.source_kind === "rss" || i.source_kind === "gnews");
   const xPosts = items.filter((i) => i.source_kind === "x");
   const community = items.filter((i) => ["reddit", "hn", "bluesky"].includes(i.source_kind));
@@ -110,6 +113,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
 
         <aside className="space-y-5 lg:sticky lg:top-20 lg:self-start">
           <VerifyMeter c={c} />
+          <TrustPanel trust={c.trust} llm={trustExtra?.trust_llm} factcheck={trustExtra?.factcheck} />
           <Panel title="Coverage">
             <CoverageBar c={c} className="mt-3 h-2" />
             <div className="mt-2.5 flex gap-4 text-xs text-muted">

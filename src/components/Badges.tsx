@@ -6,8 +6,9 @@ const LEVEL_STYLE = {
   confirmed: "bg-emerald-500/15 text-emerald-300 ring-emerald-400/30 backdrop-blur",
   developing: "bg-amber-500/15 text-amber-300 ring-amber-400/30 backdrop-blur",
   unverified: "bg-white/10 text-zinc-200 ring-white/15 backdrop-blur",
+  false: "bg-red-500/15 text-red-300 ring-red-400/30 backdrop-blur",
 };
-const DOT = { confirmed: "bg-emerald-500", developing: "bg-amber-500", unverified: "bg-zinc-400" };
+const DOT = { confirmed: "bg-emerald-500", developing: "bg-amber-500", unverified: "bg-zinc-400", false: "bg-red-500" };
 
 export function VerifyPill({ c, withDetail = false }: { c: Counts; withDetail?: boolean }) {
   const v = verification(c);
@@ -23,7 +24,7 @@ export function VerifyPill({ c, withDetail = false }: { c: Counts; withDetail?: 
 export function VerifyMeter({ c }: { c: Counts }) {
   const v = verification(c);
   const steps = ["unverified", "developing", "confirmed"] as const;
-  const idx = steps.indexOf(v.level);
+  const idx = v.level === "false" ? 0 : steps.indexOf(v.level);
   return (
     <div className="glass rounded-3xl p-5">
       <div className="flex items-center justify-between">

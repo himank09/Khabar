@@ -8,6 +8,7 @@ import { fetchX } from "./fetchers/x";
 import { embed, llmStats } from "./llm";
 import { addToCentroid, loadActiveClusters, mergeSig, refreshClusterStats, similarity, type ActiveCluster } from "./cluster";
 import { summarizePending } from "./summarize";
+import { refreshTrust } from "./trust/run";
 import { titleKey, tokens, truncate } from "./text";
 import type { RawItem } from "./types";
 
@@ -119,6 +120,9 @@ export async function runIngest(trigger = "cron") {
     // 5b) Refresh the front page's "today in one line" (hourly, cheap)
     if (Date.now() < budgetEnd + 4000) await refreshTodayLine().catch((e) => errors.push(`todayline: ${(e as Error).message.slice(0, 120)}`));
 
+    // 5c) Trust engine: rescore every active story, fact-check the most important ones
+    const trust = await refreshTrust({ deadline: Math.max(Date.now() + 3000, budgetEnd + 6000) }).catch((e) => { errors.push(`trust: ${(e as Error).message.slice(0, 120)}`); return { scored: 0, factchecked: 0 }; });
+
     // 6) Housekeeping
     await sql`delete from items where published_at < now() - interval '7 days'`;
     await sql`delete from clusters where last_updated < now() - interval '7 days'`;
@@ -126,7 +130,7 @@ export async function runIngest(trigger = "cron") {
     const stats = {
       fetched: fetched.length, fresh: fresh.length, new_items: newItems.length, clusters_created: created, items_joined: joined,
       summarized: sum.summarized, summarize_failed: sum.failed, llm_calls: llmStats.calls, embed_calls: llmStats.embedCalls,
-      llm_provider: llmStats.provider || null, per_source: perSource, images_found: imagesFound, fetch_ms: tFetch, total_ms: Date.now() - t0,
+      llm_provider: llmStats.provider || null, per_source: perSource, images_found: imagesFound, trust_scored: trust.scored, factchecked: trust.factchecked, fetch_ms: tFetch, total_ms: Date.now() - t0,
     };
     if ("errors" in sum && sum.errors?.length) errors.push(...sum.errors.map((e) => `summarize: ${e}`));
     await sql`update ingest_runs set finished_at = now(), ok = true, stats = ${sql.json(stats as never)}, errors = ${sql.json(errors.slice(0, 40) as never)} where id = ${run.id}`;

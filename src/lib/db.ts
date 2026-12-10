@@ -69,6 +69,10 @@ create table if not exists clusters (
 create index if not exists clusters_last_updated_idx on clusters(last_updated desc);
 alter table clusters add column if not exists punchy_headline text;
 alter table clusters add column if not exists emphasis text;
+alter table clusters add column if not exists trust jsonb;
+alter table clusters add column if not exists trust_llm jsonb;
+alter table clusters add column if not exists factcheck jsonb;
+alter table clusters add column if not exists factcheck_at timestamptz;
 
 create table if not exists ingest_runs (
   id bigserial primary key,

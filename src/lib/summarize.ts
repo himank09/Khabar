@@ -15,6 +15,10 @@ interface LlmStory extends StorySummary {
   tags: string[];
   punchy_headline?: string;
   emphasis?: string;
+  claims?: { claim: string; support: number; contradict: number }[];
+  sensationalism?: number;
+  primary_evidence?: boolean;
+  contested?: boolean;
 }
 
 const PROMPT = (clusters: ClusterForSummary[]) => `You are the editor of Khabar, an India-first, trust-first news site. Each story below is a cluster of reports about what should be ONE news event, gathered from outlets, X (Twitter) posts and community sites.
@@ -33,6 +37,10 @@ For EACH story, write a JSON object with:
 - "why_it_matters": one sentence on the impact for readers (Indian readers where relevant).
 - "eli5": 2 short sentences explaining it to a 12-year-old.
 - "tags": up to 4 short topic tags (people, orgs, places).
+- "claims": the 1-3 central factual claims of the story. For each: {"claim": short statement, "support": number of the reports above that state or confirm it, "contradict": number of reports that deny it or give conflicting facts (different numbers, names, outcomes)}. Count reports, not words. Be strict: silence is neither support nor contradiction.
+- "sensationalism": 0-1, how sensational/emotive/clickbait the reports' wording is (0 = sober wire copy, 1 = outrage bait).
+- "primary_evidence": true if the reports cite an on-record statement, official document, court order, data release or first-hand footage; else false.
+- "contested": true if the reports materially disagree on what happened.
 
 Only use information in the reports. If the reports seem to be about different events, summarise the main one. Return {"stories": [...]} and nothing else.
 
@@ -95,6 +103,7 @@ export async function summarizePending(opts: { maxClusters?: number; batchSize?:
             category = ${cat}, importance = ${Math.max(0, Math.min(10, Number(s.importance) || 4))},
             location = ${s.location || null},
             punchy_headline = ${s.punchy_headline ? truncate(String(s.punchy_headline), 120) : null}, emphasis = ${s.emphasis ? String(s.emphasis).slice(0, 60) : null}, tags = ${(s.tags ?? []).slice(0, 4).map(String)},
+            trust_llm = ${sql.json({ claims: (s.claims ?? []).slice(0, 3), sensationalism: Number(s.sensationalism) || 0, primary_evidence: Boolean(s.primary_evidence), contested: Boolean(s.contested) } as never)},
             summarized_count = ${c.items.length}, summarized_at = now()
             where id = ${c.id}`;
           summarized++;

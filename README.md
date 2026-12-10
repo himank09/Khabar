@@ -29,7 +29,10 @@ The site is India-first and trust-first, it needs no sign-in, and it runs entire
 ### 1. One card per event, not one card per link
 Every 10 minutes I pull from Indian and global newsroom RSS feeds, Google News (India edition, every topic section), 14 newsroom and official X accounts, Hacker News, Reddit and Bluesky. Reports about the same event are **clustered into a single story**. So when ANI tweets something, The Hindu writes it up and Reuters follows, you see one card with three sources, not three cards.
 
-### 2. A verification meter instead of blind trust
+### 2. A trust engine, not a source counter
+Every story gets a label: **Verified**, **Likely true**, **Developing**, **Unverified**, **Disputed**, **Likely false** or **False**. Each label comes with a 0–100 trust score and a **"Why this rating"** panel. The model borrows the core idea of X's Community Notes: trust comes from agreement between sources that are *independent and different*, not from how many sites repeat a story. It combines eight explainable signals: ownership-deduplicated corroboration, bridging diversity across outlet types and geographies, primary evidence, an LLM claim-by-claim contradiction check, sensational language, origin risk (for example, only on X), Google Fact Check Tools matches from IFCN fact-checkers, and a recency allowance for breaking news. The full methodology is in [docs/verification.md](docs/verification.md).
+
+### 2b. A verification meter instead of blind trust
 Each story is marked **Unverified**, **Developing** or **Confirmed**. The level depends on how many *independent* outlets reported it and how credible they are. I keep a credibility table: wires like Reuters, AP and PTI score highest, then national newsrooms, then aggregators and social. A story that exists only as X posts gets an **"Only on X"** badge, so you know nobody has stood it up yet.
 
 ### 3. Two headlines: one to catch you, one to keep me honest

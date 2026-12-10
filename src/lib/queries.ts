@@ -19,6 +19,7 @@ export interface StoryCard {
   x_count: number;
   social_count: number;
   credibility: number;
+  trust?: import("./trust/engine").TrustResult | null;
   image: string | null;
   score: number;
   sources: { name: string; domain: string; kind: string }[];
@@ -41,7 +42,7 @@ export async function getFeed(opts: { category?: string; q?: string; limit?: num
   const loc = location ? `%${location}%` : null;
   const rows = await sql<StoryCard[]>`
     select c.id::int, c.headline, c.punchy_headline, c.emphasis, c.original_headline, c.summary, c.category, c.importance, c.location, c.tags,
-      c.first_seen, c.last_updated, c.item_count, c.source_count, c.x_count, c.social_count, c.credibility, c.image,
+      c.first_seen, c.last_updated, c.item_count, c.source_count, c.x_count, c.social_count, c.credibility, c.trust, c.image,
       ${RANK} as score,
       (select coalesce(json_agg(s), '[]') from (
           select distinct on (i.source_name) i.source_name as name, i.source_domain as domain, i.source_kind as kind
