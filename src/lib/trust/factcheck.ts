@@ -16,7 +16,13 @@ export async function searchFactChecks(query: string): Promise<FactCheckHit[]> {
   if (!key) return [];
   const u = `https://factchecktools.googleapis.com/v1alpha1/claims:search?query=${encodeURIComponent(query.slice(0, 200))}&maxAgeDays=60&pageSize=5&key=${key}`;
   const res = await fetch(u, { signal: AbortSignal.timeout(5000), cache: "no-store" });
-  if (!res.ok) throw new Error(`factcheck HTTP ${res.status}`);
+  if (!res.ok) {
+    // Keep a short reason (status + Google's error code/message), never the key.
+    const body = (await res.text().catch(() => "")).split(key).join("***");
+    let why = body.slice(0, 160);
+    try { const j = JSON.parse(body); why = [j.error?.status, j.error?.details?.[0]?.reason, j.error?.message].filter(Boolean).join(" · ").slice(0, 200); } catch {}
+    throw new Error(`factcheck HTTP ${res.status}: ${why}`);
+  }
   const data = await res.json();
   const q = tokens(query);
   const hits: FactCheckHit[] = [];

@@ -3,6 +3,7 @@ import { computeTrust, type FactCheckHit, type LlmTrust, type TrustItem } from "
 import { searchFactChecks } from "./factcheck";
 
 let factcheckDisabledUntil = 0;
+let lastError = "";
 
 /** Recompute trust for recently active stories (cheap, deterministic) and refresh fact-check lookups for the top few. */
 export async function refreshTrust(opts: { ids?: number[]; factcheckBudget?: number; deadline?: number } = {}) {
@@ -11,7 +12,7 @@ export async function refreshTrust(opts: { ids?: number[]; factcheckBudget?: num
     select id, first_seen, trust_llm, factcheck, factcheck_at, headline, importance from clusters
     where ${opts.ids?.length ? sql`id = any(${opts.ids})` : sql`last_updated > now() - interval '48 hours'`}
     order by importance desc, last_updated desc limit 400`;
-  if (!clusters.length) return { scored: 0, factchecked: 0 };
+  if (!clusters.length) return { scored: 0, factchecked: 0, factcheckError: null as string | null };
   const ids = clusters.map((c) => Number(c.id));
   const items = await sql<(TrustItem & { cluster_id: string })[]>`
     select cluster_id, source_domain, source_name, source_kind, author, title, title_key, published_at from items where cluster_id = any(${ids})`;
@@ -20,7 +21,9 @@ export async function refreshTrust(opts: { ids?: number[]; factcheckBudget?: num
 
   // fact-check lookups: most important stories first, at most every 6h per story
   let factchecked = 0;
-  if (Date.now() > factcheckDisabledUntil) {
+  let factcheckError: string | null = null;
+  if (Date.now() <= factcheckDisabledUntil) factcheckError = `paused after an earlier error: ${lastError}`;
+  else {
     for (const c of clusters) {
       if (factchecked >= factcheckBudget || Date.now() > deadline) break;
       if (c.importance < 5 || (c.factcheck_at && Date.now() - new Date(c.factcheck_at).getTime() < 6 * 3600e3)) continue;
@@ -29,7 +32,8 @@ export async function refreshTrust(opts: { ids?: number[]; factcheckBudget?: num
         c.factcheck = hits;
         await sql`update clusters set factcheck = ${sql.json(hits as never)}, factcheck_at = now() where id = ${Number(c.id)}`;
         factchecked++;
-      } catch {
+      } catch (e) {
+        lastError = factcheckError = (e as Error).message.slice(0, 240);
         factcheckDisabledUntil = Date.now() + 60 * 60e3; // API not enabled / quota — back off for an hour
         break;
       }
@@ -44,5 +48,5 @@ export async function refreshTrust(opts: { ids?: number[]; factcheckBudget?: num
     await sql`update clusters set trust = ${sql.json(t as never)} where id = ${Number(c.id)}`;
     scored++;
   }
-  return { scored, factchecked };
+  return { scored, factchecked, factcheckError };
 }
