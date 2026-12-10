@@ -84,10 +84,19 @@ export async function translateStory(id: number, code: string): Promise<StoryTra
  * Short texts (the day's one-liner, "on this day" entries) translated in one call and cached under a key,
  * e.g. per day and language. Returns the originals if translation isn't possible.
  */
-export async function translateTexts(texts: string[], code: string, cacheKey: string, ttlMs = 24 * 3600e3): Promise<string[]> {
+export async function translateTexts(texts: string[], code: string, cacheKey: string, ttlMs = 24 * 3600e3, opts: { wait?: boolean } = {}): Promise<string[]> {
   const lang = langOf(code);
   if (lang.code === "en" || !texts.length || !hasLLM()) return texts;
   const { cached } = await import("./cache");
+  if (opts.wait === false) {
+    // Serve a cached translation if there is one; otherwise show the originals now and translate in the background.
+    await ensureSchema();
+    const [hit] = await sql<{ value: string[] }[]>`select value from kv_cache where key = ${`tr:${lang.code}:${cacheKey}`}`;
+    if (hit?.value?.length === texts.length) return hit.value;
+    const { after } = await import("next/server");
+    after(() => translateTexts(texts, code, cacheKey, ttlMs).then(() => undefined).catch(() => undefined));
+    return texts;
+  }
   const out = await cached<string[]>(`tr:${lang.code}:${cacheKey}`, ttlMs, async () => {
     const raw = await generate(
       `Translate each string in this JSON array into ${lang.name} (${lang.native} script). Keep names, numbers and years accurate. Return a JSON array of the same length, in the same order, and nothing else.\n\n${JSON.stringify(texts)}`,

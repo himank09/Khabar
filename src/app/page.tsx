@@ -160,7 +160,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
           )}
           <section className="glass rounded-3xl p-5 text-xs leading-relaxed text-muted">
             <h2 className="display text-xl text-fg">{t("howWorks")}</h2>
-            <p className="mt-2">Every 30 minutes I check 17 newsroom feeds, Google News (hundreds of outlets), 14 X accounts, Hacker News and Bluesky. Reports about the same event become one story, summarised by AI. The verification meter counts independent outlets, and every claim links to its source.</p>
+            <p className="mt-2">Every 10 minutes I check 17 newsroom feeds, Google News (hundreds of outlets), 14 X accounts, Hacker News and Bluesky. Reports about the same event become one story, summarised by AI. The verification meter counts independent outlets, and every claim links to its source.</p>
             <Link href="/ask" className="mt-3 inline-block font-semibold text-accent hover:underline">{t("askTheNews")} →</Link>
           </section>
         </aside>

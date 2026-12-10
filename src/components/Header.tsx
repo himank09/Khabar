@@ -21,7 +21,7 @@ export function Header() {
   }, []);
   if (path.startsWith("/admin")) return null;
   return (
-    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? "glass-strong border-x-0 border-t-0" : "border-b border-transparent"}`}>
+    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? "border-b border-line bg-[#0c0b0a]/97 backdrop-blur-xl" : "border-b border-transparent"}`}>
       <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4">
         <Link href="/" className="group flex shrink-0 items-baseline gap-3">
           <span className="sr-only">Khabar</span>

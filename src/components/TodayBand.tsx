@@ -61,7 +61,7 @@ export async function TodayBand({ lang = "en" }: { lang?: string }) {
   if (today && lang !== "en") {
     const lists = [today.events, today.births, today.holidays];
     const texts = [line0 ?? "", ...lists.flat().map((x) => x.text)];
-    const tr = await translateTexts(texts, lang, `today:${today.dateLabel}:${(line0 ?? "").length}`);
+    const tr = await translateTexts(texts, lang, `today:${today.dateLabel}:${(line0 ?? "").length}`, 24 * 3600e3, { wait: false });
     line = line0 ? tr[0] : null;
     let k = 1;
     const map = (l: OtdItem[]) => l.map((x) => ({ ...x, text: tr[k++] ?? x.text }));
