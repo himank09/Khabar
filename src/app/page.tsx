@@ -83,7 +83,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     stories = stories.filter((s) => !hero.some((h) => h.id === s.id));
   }
   const th = theme(tab);
-  const headlinesForToday = (isFront ? [...hero, ...stories] : stories).slice(0, 6).map((s) => s.headline);
 
   return (
     <main className="mx-auto max-w-7xl space-y-10 px-4 pb-24 pt-4">
@@ -93,7 +92,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
       {isFront && (
         <>
           <Suspense fallback={<TodaySkeleton />}>
-            <TodayBand headlines={headlinesForToday} />
+            <TodayBand />
           </Suspense>
           <Hero stories={hero} />
           <Suspense fallback={<div className="skeleton h-36 rounded-3xl" />}>

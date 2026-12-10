@@ -1,6 +1,8 @@
 import { headers } from "next/headers";
 import { cached, getJson } from "./cache";
 import { generate, hasLLM } from "./llm";
+import { sql } from "./db";
+import { getFeed } from "./queries";
 
 /* ---------------------------------------------------------------- weather */
 
@@ -141,7 +143,7 @@ interface EspnBoard {
     competitions: { competitors: { score?: string; winner?: boolean; team: { displayName: string; abbreviation: string; logo?: string } }[] }[] }[];
 }
 
-const BIG_CRICKET = /india|england|australia|south africa|new zealand|pakistan|sri lanka|bangladesh|west indies|afghanistan|ipl|premier league|big bash|world cup|ranji|syed mushtaq|vijay hazare|t20/i;
+const BIG_CRICKET = /india|england|australia|south africa|new zealand|pakistan|sri lanka|bangladesh|west indies|afghanistan|ipl|big bash|world cup|ranji|syed mushtaq|vijay hazare|test|odi/i;
 
 async function cricket(): Promise<Match[]> {
   const d = await getJson<EspnHeader>("https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket");
@@ -233,15 +235,23 @@ export async function getToday(): Promise<TodayInfo> {
   return { dateLabel, weekday, observances: otd?.observances ?? [], onThisDay: otd?.onThisDay ?? [] };
 }
 
-/** A single vivid sentence that captures the day, written from the top stories. Cached hourly. */
-export async function getTodayLine(headlines: string[], observances: string[]): Promise<string | null> {
-  if (!hasLLM() || !headlines.length) return null;
-  const hour = istNow().toISOString().slice(0, 13);
-  return cached<string>(`todayline:${hour}`, 60 * 60e3, async () => {
+/** The page only reads the cached line, so rendering never waits on the LLM. */
+export async function getTodayLine(): Promise<string | null> {
+  const [r] = await sql<{ value: string }[]>`select value from kv_cache where key = 'todayline' and updated_at > now() - interval '6 hours'`;
+  return r?.value ?? null;
+}
+
+/** A single vivid sentence that captures the day, written from the top stories. Refreshed by ingest at most hourly. */
+export async function refreshTodayLine(): Promise<void> {
+  if (!hasLLM()) return;
+  await cached<string>("todayline", 55 * 60e3, async () => {
+    const [top, today] = await Promise.all([getFeed({ limit: 6 }), getToday().catch(() => null)]);
+    if (!top.length) return null;
+    const observances = today?.observances ?? [];
     const prompt = `You write the one-line front-page strap for Khabar, an Indian news site. In ONE sentence (max 28 words), capture what today is about, drawing on these top stories${observances.length ? " and observances" : ""}. Be vivid but strictly factual: no invented facts, no hype words like "shocking". Join 2-3 threads with commas or semicolons. Plain text only, no quotes.
 
 Top stories:
-${headlines.slice(0, 6).map((h) => `- ${h}`).join("\n")}
+${top.map((s) => `- ${s.headline}`).join("\n")}
 ${observances.length ? `\nObservances today: ${observances.slice(0, 2).join("; ")}` : ""}`;
     const t = (await generate(prompt, { temperature: 0.5, timeoutMs: 9000 })).trim().replace(/^["“]|["”]$/g, "");
     return t.length > 20 ? t : null;

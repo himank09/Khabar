@@ -75,11 +75,8 @@ function teamLine(t: Match["teams"][number], state: Match["state"]) {
   return (
     <div className={`flex items-center justify-between gap-3 ${state === "post" && !t.winner ? "opacity-60" : ""}`}>
       <span className="flex min-w-0 items-center gap-2">
-        {t.logo
-          // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={t.logo} alt="" width={18} height={18} loading="lazy" className="h-[18px] w-[18px] shrink-0 object-contain" />
-          : <span className="h-[18px] w-[18px] shrink-0 rounded-full bg-line" />}
-        <span className="truncate text-sm font-medium">{t.short || t.name}</span>
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/10 font-mono text-[9px] font-semibold text-fg/80">{(t.short || t.name).slice(0, 3)}</span>
+        <span className="truncate text-sm font-medium" title={t.name}>{t.name}</span>
       </span>
       <span className="shrink-0 font-mono text-xs tabular-nums text-fg/90">{t.score}</span>
     </div>
@@ -115,13 +112,13 @@ export function ScoresRail({ matches }: { matches: Match[] }) {
 
 /* ------------------------------------------------------------ the band */
 
-export async function TodayBand({ headlines }: { headlines: string[] }) {
+export async function TodayBand() {
   const [today, weather, quotes] = await Promise.all([
     getToday().catch(() => null),
     getWeather().catch(() => null),
     getMarkets().catch(() => [] as Quote[]),
   ]);
-  const line = await getTodayLine(headlines, today?.observances ?? []).catch(() => null);
+  const line = await getTodayLine().catch(() => null);
   const aqi = weather?.aqi != null ? aqiLabel(weather.aqi) : null;
 
   return (

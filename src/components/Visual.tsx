@@ -8,7 +8,7 @@ export function Visual({ src, id, category, word, className = "", imgClassName =
 }) {
   const [broken, setBroken] = useState(false);
   return (
-    <div className={`relative overflow-hidden bg-card-solid ${className}`}>
+    <div className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative "}overflow-hidden bg-card-solid ${className}`}>
       {src && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" referrerPolicy="no-referrer" loading={eager ? "eager" : "lazy"} decoding="async"

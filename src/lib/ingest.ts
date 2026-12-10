@@ -1,3 +1,4 @@
+import { refreshTodayLine } from "./today";
 import { ensureSchema, sql } from "./db";
 import { COMMUNITY_SOURCES, RSS_SOURCES } from "./sources";
 import { fetchRss } from "./fetchers/rss";
@@ -111,6 +112,9 @@ export async function runIngest(trigger = "cron") {
     // 5) Summarise changed clusters within the remaining time budget
     const budgetEnd = t0 + Number(process.env.INGEST_BUDGET_MS || 50000);
     const sum = await summarizePending({ deadline: budgetEnd });
+
+    // 5b) Refresh the front page's "today in one line" (hourly, cheap)
+    if (Date.now() < budgetEnd + 4000) await refreshTodayLine().catch((e) => errors.push(`todayline: ${(e as Error).message.slice(0, 120)}`));
 
     // 6) Housekeeping
     await sql`delete from items where published_at < now() - interval '7 days'`;
