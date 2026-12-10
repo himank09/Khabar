@@ -28,7 +28,7 @@ export function StoryCard({ s, variant = "row", pos, tab, onHide }: { s: S; vari
       <VerifyPill c={s} />
       <SourceStack sources={s.sources} total={totalSources} />
       <XBadge n={s.x_count} />
-      <span className="text-xs text-muted">{timeAgo(s.last_updated)}</span>
+      <span className="text-xs text-muted" suppressHydrationWarning>{timeAgo(s.last_updated)}</span>
     </div>
   );
 
@@ -75,7 +75,7 @@ export function StoryCard({ s, variant = "row", pos, tab, onHide }: { s: S; vari
     return (
       <Link href={`/story/${s.id}`} onClick={open} className="group block py-3">
         <h3 className="text-[15px] font-medium leading-snug group-hover:text-accent">{s.headline}</h3>
-        <div className="mt-1.5 flex items-center gap-2"><VerifyPill c={s} /><span className="text-xs text-muted">{timeAgo(s.last_updated)}</span></div>
+        <div className="mt-1.5 flex items-center gap-2"><VerifyPill c={s} /><span className="text-xs text-muted" suppressHydrationWarning>{timeAgo(s.last_updated)}</span></div>
       </Link>
     );
   }

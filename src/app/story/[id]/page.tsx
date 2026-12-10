@@ -48,7 +48,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
             {c.original_headline && c.original_headline !== c.headline && (
               <p className="text-sm text-muted">Original headline: <span className="italic">“{c.original_headline}”</span></p>
             )}
-            <div className="flex flex-wrap items-center gap-3"><VerifyPill c={c} /><span className="text-sm text-muted">{c.source_count} outlets · {c.x_count} X posts · {community.length} community</span></div>
+            <div className="flex flex-wrap items-center gap-3"><VerifyPill c={c} /><span className="text-sm text-muted">{c.source_count} {c.source_count === 1 ? "outlet" : "outlets"} · {c.x_count} X {c.x_count === 1 ? "post" : "posts"} · {community.length} community</span></div>
           </div>
           {c.image && (
             // eslint-disable-next-line @next/next/no-img-element

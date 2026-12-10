@@ -48,7 +48,7 @@ export function CoverageBar({ c, className = "" }: { c: Counts; className?: stri
   const outlets = c.source_count, x = c.x_count, comm = Math.max(0, c.social_count - c.x_count);
   const total = outlets + x + comm || 1;
   return (
-    <div className={`flex h-1 w-full overflow-hidden rounded-full bg-line ${className}`} title={`${outlets} outlets · ${x} X posts · ${comm} community`}>
+    <div className={`flex h-1 w-full overflow-hidden rounded-full bg-line ${className}`} title={`${outlets} ${outlets === 1 ? "outlet" : "outlets"} · ${x} X ${x === 1 ? "post" : "posts"} · ${comm} community`}>
       <div className="bg-sky-500" style={{ width: `${(outlets / total) * 100}%` }} />
       <div className="bg-fg" style={{ width: `${(x / total) * 100}%` }} />
       <div className="bg-orange-400" style={{ width: `${(comm / total) * 100}%` }} />
