@@ -44,8 +44,11 @@ export async function runIngest(trigger = "cron") {
     const fresh = fetched.filter((i) => {
       const age = now - i.publishedAt.getTime();
       if (age > 48 * 3600e3 || age < -3600e3) return false;
-      if (seen.has(i.url)) return false;
+      // same URL, or the same outlet carrying the same headline in two feeds
+      const sameOutlet = `${i.sourceDomain}|${titleKey(i.title)}`;
+      if (seen.has(i.url) || seen.has(sameOutlet)) return false;
       seen.add(i.url);
+      seen.add(sameOutlet);
       return true;
     });
     const existing = fresh.length

@@ -21,7 +21,8 @@ async function retrieve(question: string, k = 8): Promise<StoryCard[]> {
     const ageH = (Date.now() - new Date(r.last_updated).getTime()) / 3600e3;
     const prior = (r.importance / 10) * 0.25 + Math.log1p(r.source_count) * 0.08 - Math.min(ageH, 72) * 0.003;
     const score = generic ? prior + kw * 0.3 + sem * 0.3 : kw * 0.9 + sem * 1.1 + prior * 0.4;
-    return { id: Number(r.id), score };
+    const relevant = generic || kw >= 0.34 || sem >= 0.62;
+    return { id: Number(r.id), score: relevant ? score : 0 };
   });
   scored.sort((a, b) => b.score - a.score);
   const ids = scored.slice(0, k).filter((s) => s.score > 0.05).map((s) => s.id);

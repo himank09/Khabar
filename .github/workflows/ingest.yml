@@ -1,0 +1,17 @@
+name: Ingest news
+
+on:
+  schedule:
+    - cron: "*/10 * * * *" # every 10 minutes (GitHub may delay a few minutes; the site also self-refreshes on visits)
+  workflow_dispatch:
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Trigger ingestion
+        run: |
+          curl -sS --fail-with-body --max-time 120 \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ secrets.KHABAR_URL }}/api/cron/ingest?trigger=github" | head -c 2000

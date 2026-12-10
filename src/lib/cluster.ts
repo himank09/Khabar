@@ -24,7 +24,7 @@ export function similarity(itemTokens: string[], itemEmb: number[] | null, c: Ac
   }
   // lexical-only mode: require a few genuinely shared content words
   if (shared < 3) return 0;
-  return lex >= 0.55 ? EMBED_SAME : lex * 0.8;
+  return lex >= 0.5 ? EMBED_SAME : lex * 0.8;
 }
 
 export function addToCentroid(c: ActiveCluster, emb: number[] | null) {
