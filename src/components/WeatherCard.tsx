@@ -64,7 +64,7 @@ const POPULAR: Place[] = [
 const AQI_STOPS = ["#9fd8b0", "#e0c97a", "#e0a458", "#e8907c", "#d0839c", "#c25b5b"];
 function aqiInfo(aqi: number) {
   const i = aqi <= 50 ? 0 : aqi <= 100 ? 1 : aqi <= 150 ? 2 : aqi <= 200 ? 3 : aqi <= 300 ? 4 : 5;
-  return { color: AQI_STOPS[i], label: ["Good", "Moderate", "Unhealthy for some", "Unhealthy", "Very unhealthy", "Hazardous"][i] };
+  return { color: AQI_STOPS[i], key: `aqi${i}` };
 }
 
 function Stat({ label, value, sub, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
@@ -101,7 +101,7 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
   async function load(p: Place, remember = true, speak = false) {
     setBusy(true); setOpen(false); setQ(""); setSearching(false);
     try {
-      const res = await fetch(`/api/weather?lat=${p.lat}&lon=${p.lon}&place=${encodeURIComponent(p.name)}`);
+      const res = await fetch(`/api/weather?lat=${p.lat}&lon=${p.lon}&place=${encodeURIComponent(p.name)}&lang=${lang.code}`);
       if (!res.ok) throw new Error();
       const data = (await res.json()) as Weather;
       setW(data);
@@ -161,7 +161,7 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
     setMsg(t("loading"));
     const ipFallback = async () => {
       setBusy(true);
-      try { const d = (await fetch("/api/weather").then((r) => r.json())) as Weather; if (d.temp != null) { setW(d); setMsg(`${t("weatherFor")} ${d.place}`); } }
+      try { const d = (await fetch(`/api/weather?lang=${lang.code}`).then((r) => r.json())) as Weather; if (d.temp != null) { setW(d); setMsg(`${t("weatherFor")} ${d.place}`); } }
       finally { setBusy(false); }
     };
     if (!navigator.geolocation) return void ipFallback();
@@ -275,7 +275,7 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
             <div className="rounded-[18px] bg-[#1c1914] p-3.5">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[11px] uppercase tracking-wider text-muted">{t("airQuality")} (US AQI)</span>
-                <span className="text-xs" style={{ color: aqi.color }}>{aqi.label}</span>
+                <span className="text-xs" style={{ color: aqi.color }}>{t(aqi.key)}</span>
               </div>
               <div className="mt-1 flex items-baseline gap-3">
                 <span className="font-mono text-2xl" style={{ color: aqi.color }}><CountUp value={w.aqi ?? 0} /></span>

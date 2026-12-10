@@ -22,7 +22,7 @@ I wanted Khabar to answer three questions for every story, at a glance:
 2. **How sure can I be?** A verification meter that counts independent outlets.
 3. **Where did this come from?** Every outlet and X post, in order, one tap away.
 
-The site is India-first and trust-first, it needs no sign-in, it works in 17 languages, it is built to be usable by blind, deaf, low-vision and dyslexic readers, and it runs entirely on free tiers.
+The site is India-first and trust-first, it needs no sign-in, it works in 50 languages, it is built to be usable by blind, deaf, low-vision and dyslexic readers, and it runs entirely on free tiers.
 
 ---
 
@@ -76,13 +76,13 @@ Uses Vercel's IP geolocation (city and state) to show stories about your area, p
 
 ## Design
 
-My first version used a different colour for every section. It looked busy, almost childish, so I threw that out. Now:
-- **One palette**: ink background, ivory text and a single amber accent. Green and red appear only where they carry meaning (trust, markets, air quality), and even those are muted.
+My first version used a different colour for every section. It looked busy, almost childish, so I threw that out. The current design follows Google's Material 3 "expressive" ideas, seeded from one palette:
+- **One palette**: ink background, ivory text and a single amber accent. Surfaces are tonal steps of the ink colour instead of borders and blur. Green, amber, grey and red appear only where they carry meaning: trust levels, markets and air quality.
 - **The masthead is written the way the word breaks down**: *Kha · aa · bar*, like a sandhi-viched, with a small ख़बर gloss next to it.
 - **Everything is vertical.** Sections are listed in a sticky sidebar on desktop and a dropdown on phones. Stories sit in 2–3 column grids, so nothing is cut off at the edge of the screen.
-- **Key words in italics.** Every punchy headline sets its key word in the italic display serif, in the accent colour.
-- **Images never break.** Every picture falls back to generated cover art if it fails to load or turns out to be a tiny placeholder, so the hero is never empty.
-- **Motion that knows when to stop.** The hero carousel, reveals and weather transitions all switch off with the reduce-motion setting.
+- **Trust you can see from across the room.** Every story picture carries a ring gauge with the trust score and an icon (✓ verified, clock for developing, ? unverified, warning for false), and every card has a thin edge line in its trust colour.
+- **Photos keep their faces.** Every picture sits in a fixed frame (16:9 hero, 3:2 cards, square thumbnails). Cropping is biased towards the top, where faces are. If a photo's shape is too different from its frame (a tall portrait, say), it is shown whole over a blurred copy of itself instead of being cut. There is no zooming on the hero.
+- **Fluid motion.** Inertial smooth scrolling (Lenis), a card's picture and headline morph into the story page (View Transitions), tabs and pages crossfade, buttons change shape a little when pressed, and the hero slides on springs. Only `transform` and `opacity` are animated, and there are no animated blurs, so scrolling stays at 60 fps. All of it switches off with reduce motion.
 
 <p>
 <img src="docs/screenshots/home-hero.png" alt="Top stories carousel" width="49%" />
@@ -93,12 +93,14 @@ My first version used a different colour for every section. It looked busy, almo
 
 ## Languages
 
-Khabar speaks **17 languages**, each shown in its own script: English, हिन्दी, বাংলা, मराठी, தமிழ், తెలుగు, ગુજરાતી, ಕನ್ನಡ, മലയാളം, ਪੰਜਾਬੀ, اردو, Español, Français, Deutsch, العربية, 中文 and 日本語.
+Khabar speaks **50 languages**, each shown in its own script: English, **all 22 scheduled languages of India** (Assamese, Bengali, Bodo, Dogri, Gujarati, Hindi, Kannada, Kashmiri, Konkani, Maithili, Malayalam, Manipuri, Marathi, Nepali, Odia, Punjabi, Sanskrit, Santali, Sindhi, Tamil, Telugu and Urdu) and 27 world languages, from Spanish, Arabic and Persian to Japanese, Korean, Swahili, Burmese and Khmer.
+
+The language button opens a searchable list: type a name in English or in its own script, move with the arrow keys and press Enter. Recent languages come first, then Indian and world languages. Switching re-renders the page in place, with no full reload.
 
 - **The interface**: I wrote the Hindi strings by hand. Every other language is translated once by Gemini from the English dictionary and cached in Postgres for a month, so nobody waits for it twice.
-- **The news itself**: headlines and summaries are translated **on demand** when you open them. Translations are cached in a `translations` table keyed by story, language and summary version, so a story is re-translated only when its summary changes. The original English is one tap away.
+- **The news itself**: every headline and one-line summary on the page is translated **at once**, in batches of 20 stories per Gemini call, not story by story. Translations are cached in a `translations` table keyed by story, language and summary version, so a story is re-translated only when its summary changes, and cached ones are rendered straight into the page with no flash of English. Hindi is translated ahead of time for the top 60 stories after every ingest. On a story page, the full summary, the ELI5 version and "why it matters" are translated, each report's title gets a translated line under it, and the trust explanation is translated too. The original English is one tap away.
 - **Today**: the one-line summary of the day and the Wikipedia entries are translated once per day per language. **Ask** answers in your language.
-- **Script and direction**: the page sets `lang` and `dir` (Urdu and Arabic read right to left). Noto fonts for Devanagari, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Gurmukhi, Nastaliq Urdu, Arabic, Chinese and Japanese load only when that script is actually on the page.
+- **Script and direction**: the page sets `lang` and `dir` (Urdu, Kashmiri, Sindhi, Arabic, Persian and Hebrew read right to left). Noto fonts for 20 scripts, from Devanagari, Ol Chiki and Meetei Mayek to Sinhala, Myanmar and Khmer, load only when that script is actually on the page.
 - Your choice is saved in a cookie (for server rendering) and in localStorage.
 
 <p>
@@ -115,6 +117,12 @@ News should work for everyone, so accessibility is built in from the start, not 
 **For blind and low-vision readers**
 - A **Listen** button on every story reads the headline and summary aloud in your chosen language, using the browser's own speech engine (free, no server). It has pause, stop and speed controls.
 - **Listen to the top stories** reads a briefing of the day's eight biggest stories, one after another.
+- **Voice mode** (Alt+V, or the switch in the accessibility panel) is a built-in talkback for people who don't use a screen reader:
+  - It speaks whatever gets focus. A card reads as "Story 3 of 40. Verified, trust 87. Headline. First sentence. Press Enter to open."
+  - J and K (or the arrow keys) move between stories, Enter opens, R reads the whole story, S stops and B goes back.
+  - Press M or the microphone button to speak a command: "next", "open", "read this", "go back", "sports", "weather", "weather in Paris", "change language to Hindi", "stop", or "ask" followed by a question. The answer is read out with its sources.
+  - A small caption box shows what it heard and what it is saying, so deaf-blind and low-vision readers get the same thing as text.
+  - It speaks in your chosen language where the browser has that voice. When it is off it does nothing at all, so screen readers like TalkBack, VoiceOver and NVDA work on the page's own semantics.
 - Real landmarks and headings, a skip-to-content link, labelled controls, alt text on every image (the headline for cover art), visible focus rings, and a carousel that only reacts to arrow keys when it has focus.
 - `aria-live` announcements when new stories arrive, when the weather changes place, and when Ask answers.
 

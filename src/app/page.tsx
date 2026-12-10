@@ -122,7 +122,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
 
       {!isFront && (
         <Suspense fallback={<div className="skeleton h-14 rounded-[24px]" />}>
-          <TodayMini label={t("todayAndWeather")} />
+          <TodayMini label={t("todayAndWeather")} lang={lang.code} />
         </Suspense>
       )}
 

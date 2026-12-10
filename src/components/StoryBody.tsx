@@ -21,14 +21,14 @@ export function StoryBody({ id, headline, summary, fallback }: { id: number; hea
   const lang = useLang();
   const simple = useSimpleLanguage();
   const [eli5, setEli5] = useState(false);
-  const tr = useFullStoryTranslation(id, Boolean(summary));
+  const tr = useFullStoryTranslation(id);
   const [showOriginal, setShowOriginal] = useState(false);
 
   useEffect(() => { setEli5(simple); }, [simple]);
 
-  if (!summary) return <p className="text-lg leading-relaxed text-fg/70">{fallback}</p>;
   if (tr === undefined) return <div><p className="mb-3 text-sm text-muted" aria-live="polite">{t("translating")}</p><Skeleton /></div>;
 
+  if (!summary) return <p className="text-lg leading-relaxed text-fg/75" lang={tr?.tldr ? lang.code : "en"}>{tr?.tldr || fallback}</p>;
   const s = tr?.summary && !showOriginal ? tr.summary : summary;
   const spoken = [tr?.headline && !showOriginal ? tr.headline : headline, eli5 ? s.eli5 : s.tldr, ...(eli5 ? [] : s.what_we_know), ...(eli5 || !s.why_it_matters ? [] : [s.why_it_matters])];
 

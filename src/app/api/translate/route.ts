@@ -18,7 +18,9 @@ export async function GET(req: Request) {
       return NextResponse.json(t ?? {}, { headers: t ? cache : {} });
     }
     const ids = (u.searchParams.get("ids") || "").split(",").map(Number).filter((n) => Number.isFinite(n) && n > 0);
-    return NextResponse.json(await translateCards(ids, lang), { headers: cache });
+    const out = await translateCards(ids, lang);
+    // Only let the CDN keep a complete answer; a partial one (the AI was busy) must be retried by the next reader.
+    return NextResponse.json(out, { headers: Object.keys(out).length >= ids.length && Object.values(out).every((t) => t.tldr !== undefined) ? cache : { "cache-control": "no-store" } });
   } catch {
     return NextResponse.json({}, { status: 200 });
   }

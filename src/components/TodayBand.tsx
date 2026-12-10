@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getMarkets, getScores, getToday, getTodayLine, getWeather, type Quote } from "@/lib/today";
+import { getMarkets, getScores, getToday, getTodayLine, getWeather, localizeWeather, type Quote } from "@/lib/today";
 import { ScoresRail } from "./ScoresRail";
 import { translateTexts } from "@/lib/translate";
 import type { OtdItem } from "@/lib/today";
@@ -58,6 +58,7 @@ export async function TodayBand({ lang = "en" }: { lang?: string }) {
     getTodayLine().catch(() => null),
   ]);
   // In other languages, the day's line and the "on this day" entries are translated once a day and cached.
+  const weatherL = weather ? await localizeWeather(weather, lang) : null;
   let line = line0;
   if (today && lang !== "en") {
     const lists = [today.events, today.births, today.holidays];
@@ -72,7 +73,7 @@ export async function TodayBand({ lang = "en" }: { lang?: string }) {
     <section id="today" aria-labelledby="today-h" className="scroll-mt-24 space-y-6">
       <TodayLine line={line} weekday={today?.weekday ?? ""} dateLabel={today?.dateLabel ?? ""} />
       <div className="grid items-stretch gap-5 xl:grid-cols-2">
-        <WeatherCard initial={weather} />
+        <WeatherCard initial={weatherL} />
         <TodaySpecial events={today?.events ?? []} births={today?.births ?? []} holidays={today?.holidays ?? []} />
       </div>
       <Ticker quotes={quotes} />
@@ -95,8 +96,9 @@ export function TodaySkeleton() {
 }
 
 /** On every other section: a one-line reminder of the weather and the Today section, one tap away. */
-export async function TodayMini({ label }: { label: string }) {
-  const w = await getWeather().catch(() => null);
+export async function TodayMini({ label, lang = "en" }: { label: string; lang?: string }) {
+  const w0 = await getWeather().catch(() => null);
+  const w = w0 ? await localizeWeather(w0, lang) : null;
   return (
     <Link href="/#today" className="state rise flex items-center gap-3 rounded-[24px] bg-[#15130f] px-4 py-3 text-sm">
       {w && <><WeatherIconServer kind={w.kind} isDay={w.isDay} className="h-8 w-8 shrink-0" /><span className="font-mono text-lg tabular-nums">{w.temp}°</span><span className="truncate text-fg/80">{w.place} · {w.label}</span></>}

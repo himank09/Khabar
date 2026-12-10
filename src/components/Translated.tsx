@@ -89,7 +89,7 @@ export function useFullStoryTranslation(id: number, enabled = true) {
   const [state, setState] = useState<{ k: string; t: StoryTranslation | null | undefined }>({ k, t: lang.code === "en" || !enabled ? null : undefined });
   useEffect(() => {
     if (lang.code === "en" || !enabled) { setState({ k, t: null }); return; }
-    if (!full.has(k)) full.set(k, fetch(`/api/translate?id=${id}&lang=${lang.code}`).then((r) => r.json()).then((d: StoryTranslation | null) => (d?.summary ? d : null)).catch(() => null));
+    if (!full.has(k)) full.set(k, fetch(`/api/translate?id=${id}&lang=${lang.code}`).then((r) => r.json()).then((d: StoryTranslation | null) => (d?.headline ? d : null)).catch(() => null));
     let live = true;
     full.get(k)!.then((d) => { if (live) setState({ k, t: d }); });
     return () => { live = false; };

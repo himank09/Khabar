@@ -336,3 +336,11 @@ ${observances.length ? `\nObservances today: ${observances.slice(0, 2).join("; "
     return t.length > 20 ? t : null;
   });
 }
+
+/** Weather words (condition and tip) in the reader's language; cached per phrase pair, never blocks. */
+export async function localizeWeather(w: Weather, lang: string): Promise<Weather> {
+  if (!lang || lang === "en") return w;
+  const { translateTexts } = await import("./translate");
+  const [label, tip] = await translateTexts([w.label, w.tip], lang, `wx:${w.label}|${w.tip}`, 30 * 24 * 3600e3, { wait: false }).catch(() => [w.label, w.tip]);
+  return { ...w, label, tip };
+}

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { OtdItem } from "@/lib/today";
-import { useT } from "./I18n";
+import { useLang, useT } from "./I18n";
 
 type Kind = "events" | "births" | "holidays";
 
@@ -39,9 +39,12 @@ function Pic({ item, className = "" }: { item: OtdItem; className?: string }) {
 /** The day in one sentence, big, at the top of the home page. */
 export function TodayLine({ line, weekday, dateLabel }: { line: string | null; weekday: string; dateLabel: string }) {
   const t = useT();
+  const lang = useLang();
+  let date = `${weekday} · ${dateLabel}`;
+  try { date = new Date().toLocaleDateString(lang.code, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }); } catch {}
   return (
     <div className="rise">
-      <p className="font-mono text-[11px] uppercase tracking-[.25em] text-muted">{weekday} · {dateLabel}</p>
+      <p className="font-mono text-[11px] uppercase tracking-[.25em] text-muted" suppressHydrationWarning>{date}</p>
       <h1 id="today-h" className="display mt-2 text-[clamp(34px,5vw,64px)] leading-[1.02]">{t("today")} <em className="kw">{t("inOneLine")}</em></h1>
       <p className="mt-3 max-w-4xl text-lg leading-relaxed text-fg/85 md:text-[22px] md:leading-[1.5]">{line || t("todayFallback")}</p>
     </div>
