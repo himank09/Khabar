@@ -10,28 +10,59 @@ export function hasEmbeddings() {
   return Boolean(process.env.GEMINI_API_KEY);
 }
 
-function geminiModels() {
-  return [process.env.GEMINI_MODEL, "gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"].filter(
-    (m, i, a): m is string => Boolean(m) && a.indexOf(m) === i
-  );
+const STATIC_MODELS = ["gemini-flash-lite-latest", "gemini-flash-latest"];
+let discovered: string[] | null = null;
+let discoveredAt = 0;
+
+/**
+ * Ask the API which text models this key can actually use (names change as Google retires versions),
+ * preferring cheap "flash-lite" then "flash" models, newest first. Cached for 6 hours per instance.
+ */
+async function discoverModels(): Promise<string[]> {
+  if (discovered && Date.now() - discoveredAt < 6 * 3600e3) return discovered;
+  try {
+    const res = await fetch(`${GEMINI}/models?pageSize=200&key=${process.env.GEMINI_API_KEY}`, { signal: AbortSignal.timeout(5000) });
+    const data: { models?: { name: string; supportedGenerationMethods?: string[] }[] } = await res.json();
+    const names = (data.models ?? [])
+      .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
+      .map((m) => m.name.replace(/^models\//, ""))
+      .filter((n) => /flash/.test(n) && !/(image|tts|audio|live|thinking|exp|embedding|8b)/.test(n));
+    const ver = (n: string) => Number(n.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+    names.sort((a, b) => Number(/lite/.test(b)) - Number(/lite/.test(a)) || ver(b) - ver(a) || Number(/latest/.test(b)) - Number(/latest/.test(a)));
+    discovered = names.slice(0, 6);
+  } catch {
+    discovered = [];
+  }
+  discoveredAt = Date.now();
+  return discovered;
+}
+
+async function geminiModels() {
+  const found = await discoverModels();
+  return [process.env.GEMINI_MODEL, ...STATIC_MODELS, ...found].filter((m, i, a): m is string => Boolean(m) && a.indexOf(m) === i);
 }
 let workingGeminiModel: string | null = null;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function geminiGenerate(prompt: string, json: boolean, temperature: number, timeoutMs: number): Promise<string> {
   const key = process.env.GEMINI_API_KEY!;
-  const models = workingGeminiModel ? [workingGeminiModel, ...geminiModels().filter((m) => m !== workingGeminiModel)] : geminiModels();
+  const all = await geminiModels();
+  const models = workingGeminiModel ? [workingGeminiModel, ...all.filter((m) => m !== workingGeminiModel)] : all;
   let lastErr: Error | null = null;
   const tried: string[] = [];
+  const call = (model: string) => fetch(`${GEMINI}/models/${model}:generateContent?key=${key}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { temperature, ...(json ? { responseMimeType: "application/json" } : {}), maxOutputTokens: 8192 },
+    }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
   for (const model of models) {
-    const res = await fetch(`${GEMINI}/models/${model}:generateContent?key=${key}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { temperature, ...(json ? { responseMimeType: "application/json" } : {}), maxOutputTokens: 8192 },
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    let res = await call(model);
+    // "overloaded" is usually momentary: one short retry before moving on
+    if (res.status === 503) { await sleep(1200); res = await call(model); }
     if ([400, 404, 429, 500, 503].includes(res.status)) {
       const body = (await res.text()).replace(/\s+/g, " ");
       tried.push(`${model}=${res.status}`);
