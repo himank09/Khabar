@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { translateHeadlines, translateStory } from "@/lib/translate";
+import { translateCards, translateStory } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 /**
  * /api/translate?id=123&lang=hi       → headline + summary of one story
- * /api/translate?ids=1,2,3&lang=hi    → headlines of many stories
+ * /api/translate?ids=1,2,3&lang=hi    → headline + one-line summary of many stories (one batched call)
  */
 export async function GET(req: Request) {
   const u = new URL(req.url);
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
       return NextResponse.json(t ?? {}, { headers: t ? cache : {} });
     }
     const ids = (u.searchParams.get("ids") || "").split(",").map(Number).filter((n) => Number.isFinite(n) && n > 0);
-    return NextResponse.json(await translateHeadlines(ids, lang), { headers: cache });
+    return NextResponse.json(await translateCards(ids, lang), { headers: cache });
   } catch {
     return NextResponse.json({}, { status: 200 });
   }

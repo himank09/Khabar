@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LANGS } from "@/lib/i18n";
-import { setLanguage, useLang, useT } from "./I18n";
+import { useT } from "./I18n";
+import { LanguagePicker } from "./LanguagePicker";
 
 export function Header() {
   const router = useRouter();
@@ -12,7 +12,6 @@ export function Header() {
   const [q, setQ] = useState(params.get("q") ?? "");
   const [scrolled, setScrolled] = useState(false);
   const t = useT();
-  const lang = useLang();
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 12);
     on();
@@ -21,7 +20,7 @@ export function Header() {
   }, []);
   if (path.startsWith("/admin")) return null;
   return (
-    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? "border-b border-line bg-[#0c0b0a]/97 backdrop-blur-xl" : "border-b border-transparent"}`}>
+    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? "bg-[#100e0c] shadow-[0_8px_24px_-16px_rgba(0,0,0,.9)]" : "bg-transparent"}`}>
       <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4">
         <Link href="/" className="group flex shrink-0 items-baseline gap-3">
           <span className="sr-only">Khabar</span>
@@ -43,18 +42,12 @@ export function Header() {
             <label htmlFor="site-search" className="sr-only">{t("search")}</label>
             <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 fill-muted"><path d="M8.5 3a5.5 5.5 0 014.38 8.82l3.65 3.65a.75.75 0 11-1.06 1.06l-3.65-3.65A5.5 5.5 0 118.5 3zm0 1.5a4 4 0 100 8 4 4 0 000-8z" /></svg>
             <input id="site-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")}
-              className="h-10 w-full rounded-full border border-line bg-white/5 pl-10 pr-3 text-sm outline-none backdrop-blur transition placeholder:text-muted focus:border-accent/60 focus:bg-white/10 focus:ring-4 focus:ring-accent/10" />
+              className="h-10 w-full rounded-full bg-[#1c1914] pl-10 pr-3 text-sm outline-none transition placeholder:text-muted focus:bg-[#24201a] focus:ring-2 focus:ring-accent/50" />
           </div>
         </form>
-        <label className="relative hidden md:block">
-          <span className="sr-only">{t("language")}</span>
-          <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">文</span>
-          <select value={lang.code} onChange={(e) => setLanguage(e.target.value)}
-            className="h-10 appearance-none rounded-full border border-line bg-white/5 pl-8 pr-3 text-sm text-fg/90 outline-none transition hover:border-accent/50 focus:border-accent/60">
-            {LANGS.map((l) => <option key={l.code} value={l.code} lang={l.code} className="bg-[#171512]">{l.native}</option>)}
-          </select>
-        </label>
-        <Link href="/ask" className="group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-[#0c0b0a] shadow-[0_0_24px_-6px_var(--accent)] transition hover:shadow-[0_0_34px_-4px_var(--accent)]">
+        <LanguagePicker className="hidden md:inline-flex" />
+        <LanguagePicker compact className="inline-flex md:hidden" />
+        <Link href="/ask" className="group morph state inline-flex h-10 shrink-0 items-center gap-1.5 bg-accent px-4 text-sm font-semibold text-[#0c0b0a] [--r:16px]">
           <span aria-hidden className="transition group-hover:rotate-90">✦</span> {t("ask")}
         </Link>
       </div>

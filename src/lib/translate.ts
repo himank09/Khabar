@@ -3,7 +3,7 @@ import { generate, hasLLM, parseJsonLoose } from "./llm";
 import { langOf } from "./i18n";
 import type { StorySummary } from "./types";
 
-export interface StoryTranslation { headline?: string; emphasis?: string | null; summary?: StorySummary | null }
+export interface StoryTranslation { headline?: string; emphasis?: string | null; tldr?: string | null; summary?: StorySummary | null; titles?: Record<string, string> }
 
 type Row = { id: number; headline: string; punchy_headline: string | null; emphasis: string | null; summary: StorySummary | null; summarized_count: number };
 
@@ -22,60 +22,81 @@ async function save(id: number, lang: string, count: number, data: StoryTranslat
       data = case when translations.summarized_count = excluded.summarized_count then translations.data || excluded.data else excluded.data end, updated_at = now()`;
 }
 
-/**
- * Headlines for many stories in one LLM call. Cached per (story, language, summary version), so each
- * headline is translated once and re-translated only when the story's summary is rewritten.
- */
-export async function translateHeadlines(ids: number[], code: string): Promise<Record<number, StoryTranslation>> {
+/** Translations already in the database (no LLM call): used to server-render a page in the reader's language. */
+export async function cachedCardTranslations(ids: number[], code: string): Promise<Record<number, StoryTranslation>> {
   const lang = langOf(code);
   if (lang.code === "en" || !ids.length) return {};
   await ensureSchema();
-  ids = [...new Set(ids)].slice(0, 40);
+  const rows = await sql<{ cluster_id: number; data: StoryTranslation }[]>`
+    select t.cluster_id::int, t.data from translations t join clusters c on c.id = t.cluster_id
+    where t.lang = ${lang.code} and t.cluster_id = any(${ids}) and t.summarized_count = c.summarized_count and t.data ? 'headline'`;
+  return Object.fromEntries(rows.map((r) => [r.cluster_id, r.data]));
+}
+
+async function translateBatch(todo: Row[], lang: ReturnType<typeof langOf>, out: Record<number, StoryTranslation>) {
+  const input = todo.map((r) => ({ id: r.id, headline: r.punchy_headline || r.headline, key: r.emphasis?.split(/[,|]/)[0]?.trim() || null, tldr: r.summary?.tldr ?? null }));
+  const raw = await generate(
+    `Translate these news cards into ${lang.name} (${lang.native} script). Keep names of people, places and organisations accurate; keep headlines as punchy as the original and the summary neutral. For each card return "headline", "tldr" (null if the input is null) and "key": the translation of the given key word exactly as it appears inside your translated headline (or null). Return a JSON array of {"id","headline","tldr","key"} only.\n\n${JSON.stringify(input)}`,
+    { json: true, temperature: 0.1, timeoutMs: 28000 },
+  );
+  const arr = parseJsonLoose<{ id: number; headline: string; tldr?: string | null; key?: string | null }[]>(raw);
+  await Promise.all((Array.isArray(arr) ? arr : []).map(async (t) => {
+    const r = todo.find((x) => x.id === Number(t.id));
+    if (!r || !t.headline) return;
+    const data: StoryTranslation = { headline: t.headline, emphasis: t.key || null, tldr: t.tldr || null };
+    out[r.id] = data;
+    await save(r.id, lang.code, r.summarized_count, data);
+  }));
+}
+
+/**
+ * Headline + one-line summary for a whole page of stories, in as few LLM calls as possible (batches of 20, in
+ * parallel). Cached per (story, language, summary version): each card is translated once, and again only when
+ * the story's summary is rewritten.
+ */
+export async function translateCards(ids: number[], code: string): Promise<Record<number, StoryTranslation>> {
+  const lang = langOf(code);
+  if (lang.code === "en" || !ids.length) return {};
+  await ensureSchema();
+  ids = [...new Set(ids)].slice(0, 80);
   const [rows, hits] = await Promise.all([load(ids), cachedRows(ids, lang.code)]);
   const out: Record<number, StoryTranslation> = {};
   const todo: Row[] = [];
   for (const r of rows) {
     const h = hits.find((x) => x.cluster_id === r.id);
-    if (h?.data.headline && h.summarized_count === r.summarized_count) out[r.id] = h.data;
+    if (h?.data.headline && h.summarized_count === r.summarized_count && (h.data.tldr !== undefined || !r.summary)) out[r.id] = h.data;
     else todo.push(r);
   }
   if (todo.length && hasLLM()) {
-    const input = todo.map((r) => ({ id: r.id, headline: r.punchy_headline || r.headline, key: r.emphasis?.split(/[,|]/)[0]?.trim() || null }));
-    try {
-      const raw = await generate(
-        `Translate these news headlines into ${lang.name} (${lang.native} script). Keep names of people, places and organisations accurate; keep it as punchy as the original. For each, also return "key": the translation of the given key word exactly as it appears inside your translated headline (or null). Return a JSON array of {"id","headline","key"} only.\n\n${JSON.stringify(input)}`,
-        { json: true, temperature: 0.1, timeoutMs: 20000 },
-      );
-      const arr = parseJsonLoose<{ id: number; headline: string; key?: string | null }[]>(raw);
-      await Promise.all((Array.isArray(arr) ? arr : []).map(async (t) => {
-        const r = todo.find((x) => x.id === Number(t.id));
-        if (!r || !t.headline) return;
-        const data = { headline: t.headline, emphasis: t.key || null };
-        out[r.id] = data;
-        await save(r.id, lang.code, r.summarized_count, data);
-      }));
-    } catch { /* fall back to English for the rest */ }
+    const chunks: Row[][] = [];
+    for (let i = 0; i < todo.length; i += 20) chunks.push(todo.slice(i, i + 20));
+    await Promise.all(chunks.map((c) => translateBatch(c, lang, out).catch(() => undefined)));
   }
   return out;
 }
 
 /** Headline + full summary of one story. */
 export async function translateStory(id: number, code: string): Promise<StoryTranslation | null> {
+  return translateStoryInner(id, code);
+}
+
+async function translateStoryInner(id: number, code: string): Promise<StoryTranslation | null> {
   const lang = langOf(code);
   if (lang.code === "en") return null;
   await ensureSchema();
   const [[r], [h]] = await Promise.all([load([id]), cachedRows([id], lang.code)]);
   if (!r) return null;
-  if (h && h.summarized_count === r.summarized_count && h.data.summary !== undefined && h.data.headline) return h.data;
+  if (h && h.summarized_count === r.summarized_count && h.data.summary !== undefined && h.data.titles && h.data.headline) return h.data;
   if (!hasLLM()) return null;
-  const src = { headline: r.punchy_headline || r.headline, key: r.emphasis?.split(/[,|]/)[0]?.trim() || null, summary: r.summary };
+  const items = await sql<{ id: number; title: string }[]>`select id::int, title from items where cluster_id = ${id} and source_kind <> 'x' order by published_at limit 15`;
+  const src = { headline: r.punchy_headline || r.headline, key: r.emphasis?.split(/[,|]/)[0]?.trim() || null, summary: r.summary, titles: Object.fromEntries(items.map((i) => [String(i.id), i.title])) };
   const raw = await generate(
-    `Translate this news story's JSON into ${lang.name} (${lang.native} script). Keep the same keys and structure; translate every string value. Be accurate and neutral; keep names correct. "key" must be the translation of the key word exactly as it appears in your translated headline (or null). Return JSON only.\n\n${JSON.stringify(src)}`,
+    `Translate this news story's JSON into ${lang.name} (${lang.native} script). Keep the same keys and structure; translate every string value. Be accurate and neutral; keep names correct. "key" must be the translation of the key word exactly as it appears in your translated headline (or null). "titles" maps report ids to their headlines: translate each value, keep the ids. Return JSON only.\n\n${JSON.stringify(src)}`,
     { json: true, temperature: 0.1, timeoutMs: 25000 },
   );
-  const t = parseJsonLoose<{ headline: string; key?: string | null; summary?: StorySummary | null }>(raw);
+  const t = parseJsonLoose<{ headline: string; key?: string | null; summary?: StorySummary | null; titles?: Record<string, string> }>(raw);
   if (!t?.headline) return null;
-  const data: StoryTranslation = { headline: t.headline, emphasis: t.key || null, summary: t.summary ?? null };
+  const data: StoryTranslation = { headline: t.headline, emphasis: t.key || null, summary: t.summary ?? null, tldr: t.summary?.tldr ?? null, titles: t.titles ?? {} };
   await save(id, lang.code, r.summarized_count, data);
   return data;
 }

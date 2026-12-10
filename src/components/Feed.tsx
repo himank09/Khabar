@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { StoryCard as S } from "@/lib/queries";
 import { getProfile, track, type Profile } from "@/lib/client";
 import { StoryCard } from "./StoryCard";
+import { useT } from "./I18n";
 
 import { TABS } from "@/lib/tabs";
 export { TABS };
@@ -24,6 +25,7 @@ function personalise(list: S[], p: Profile): S[] {
 
 export function Feed({ initial, tab, q, city, updatedAt }: { initial: S[]; tab: string; q?: string; city?: string | null; updatedAt: string | null }) {
   const router = useRouter();
+  const t = useT();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [hidden, setHidden] = useState<number[]>([]);
   const [fresh, setFresh] = useState(0);
@@ -73,22 +75,22 @@ export function Feed({ initial, tab, q, city, updatedAt }: { initial: S[]; tab: 
       {fresh > 0 && (
         <button onClick={() => { setFresh(0); router.refresh(); track({ type: "refresh_pill" }); }}
           className="rise sticky top-[76px] z-30 mx-auto block rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-[#0c0b0a] shadow-[0_0_30px_-6px_var(--accent)]">
-          ↑ {fresh} new {fresh === 1 ? "story" : "stories"}
+          ↑ {fresh} {t("newStories")}
         </button>
       )}
-      {q && <p className="text-sm text-muted">Results for <b className="text-fg">“{q}”</b> · {stories.length} stories · <Link href={`/ask?q=${encodeURIComponent(q)}`} className="text-accent underline-offset-2 hover:underline">Ask Khabar about this →</Link></p>}
-      {tab === "Near you" && <p className="text-sm text-muted">{city ? <>Stories mentioning <b className="text-fg">{city}</b> and your region, based on your approximate location. Nothing is stored beyond the city name.</> : "We couldn't detect your city, so here's national news."}</p>}
+      {q && <p className="text-sm text-muted">{t("resultsFor")} <b className="text-fg">“{q}”</b> · {stories.length} {t("stories")} · <Link href={`/ask?q=${encodeURIComponent(q)}`} className="text-accent underline-offset-2 hover:underline">{t("askAbout")} →</Link></p>}
+      {tab === "Near you" && <p className="text-sm text-muted">{city ? t("nearYouNote").replace("{city}", city) : t("nearYouNone")}</p>}
       {forYouEmpty && (
-        <div className="glass rounded-3xl p-5 text-sm text-muted">
-          <b className="text-fg">For you learns as you read.</b> No sign-in: we note which topics you spend time on, only in this browser. Use the ··· menu on any story to see less of a topic.
+        <div className="rounded-[24px] bg-[#15130f] p-5 text-sm text-muted">
+          <b className="text-fg">{t("forYouTitle")}</b> {t("forYouBody")}
         </div>
       )}
-      {!stories.length && <div className="glass rounded-3xl p-10 text-center text-muted">No stories here yet. Fresh news is pulled every 10 minutes.</div>}
+      {!stories.length && <div className="rounded-[24px] bg-[#15130f] p-10 text-center text-muted">{t("noStories")}</div>}
       {lead && <StoryCard s={lead} variant="lead" pos={0} tab={tab} onHide={(id) => setHidden((h) => [...h, id])} />}
       <div className="grid gap-3">
         {rest.map((s, i) => <StoryCard key={s.id} s={s} pos={i + 1} tab={tab} onHide={(id) => setHidden((h) => [...h, id])} />)}
       </div>
-      {updatedAt && <p className="pt-4 text-center text-xs text-muted" suppressHydrationWarning>Updated {new Date(updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · sources checked every 10 minutes</p>}
+      {updatedAt && <p className="pt-4 text-center text-xs text-muted" suppressHydrationWarning>{t("updated")} {new Date(updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {t("checkedEvery")}</p>}
     </div>
   );
 }

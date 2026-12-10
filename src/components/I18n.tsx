@@ -18,9 +18,18 @@ export function useT() {
   return useMemo(() => makeT(dict), [dict]);
 }
 
-/** Saves the choice in a cookie (for server rendering) and localStorage, then reloads in the new language. */
-export function setLanguage(code: string) {
+/** Saves the choice in a cookie (for server rendering) and localStorage, and keeps a short "recent" list. */
+export function saveLanguage(code: string) {
   document.cookie = `kh_lang=${code}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
-  try { localStorage.setItem("kh_lang", code); } catch {}
+  try {
+    localStorage.setItem("kh_lang", code);
+    const r = JSON.parse(localStorage.getItem("kh_lang_recent") || "[]") as string[];
+    localStorage.setItem("kh_lang_recent", JSON.stringify([code, ...r.filter((x) => x !== code)].slice(0, 4)));
+  } catch {}
+}
+
+/** Fallback for callers without a router: save and reload. */
+export function setLanguage(code: string) {
+  saveLanguage(code);
   location.reload();
 }

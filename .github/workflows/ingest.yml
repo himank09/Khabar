@@ -25,6 +25,10 @@ jobs:
               -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
               "${{ secrets.KHABAR_URL }}/api/cron/ingest?trigger=github" | head -c 1500 || true
             echo
+            # translate the top stories into Hindi ahead of time
+            curl -sS --max-time 70 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+              "${{ secrets.KHABAR_URL }}/api/translate/warm?lang=hi" | head -c 300 || true
+            echo
             echo "::endgroup::"
             if [ "$i" -lt 3 ]; then sleep 590; fi
           done
