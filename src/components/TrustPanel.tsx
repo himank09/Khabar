@@ -22,7 +22,7 @@ export async function TrustPanel({ id, trust, llm, factcheck, wide = false }: { 
   }
   const max = Math.max(...trust.signals.map((s) => Math.abs(s.impact)), 0.5);
   return (
-    <section id="why" aria-labelledby="why-rating" className={`scroll-mt-24 rounded-[28px] bg-[#1c1914] ${wide ? "p-6 md:p-8" : "p-5"}`}>
+    <section id="why" aria-labelledby="why-rating" className={`scroll-mt-24 rounded-[28px] bg-[var(--s2)] ${wide ? "p-6 md:p-8" : "p-5"}`}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="why-rating" className={wide ? "display text-3xl" : "font-mono text-[10px] uppercase tracking-[.2em] text-muted"}>{t("whyRating")}</h2>
         <span className="text-xs text-muted">{trust.confidence} {t("confidence")}</span>

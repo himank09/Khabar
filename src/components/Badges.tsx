@@ -81,7 +81,7 @@ export function Favicon({ domain, size = 16 }: { domain: string; size?: number }
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`} alt="" width={size} height={size} loading="lazy"
-      className="rounded-full bg-white ring-2 ring-[#0c0b0a]" style={{ width: size, height: size }} />
+      className="rounded-full bg-white ring-2 ring-[var(--bg)]" style={{ width: size, height: size }} />
   );
 }
 
@@ -150,7 +150,7 @@ export function TrustBadge({ c, size = "md" }: { c: Counts; size?: "sm" | "md" |
   const ring = size === "lg" ? 64 : size === "md" ? 40 : 30;
   return (
     <span role="img" aria-label={`${t("verification")}: ${label}, ${t("trustScore")} ${score}/100`}
-      className={`trust-badge inline-flex items-center gap-2 rounded-full bg-[#0c0b0a]/85 py-1 pl-1 pr-3.5 shadow-[0_4px_18px_rgba(0,0,0,.35)] ring-1 ring-inset ${size === "lg" ? "gap-3 pr-5" : ""}`}
+      className={`trust-badge inline-flex items-center gap-2 rounded-full bg-[var(--bg)]/85 py-1 pl-1 pr-3.5 shadow-[0_4px_18px_rgba(0,0,0,.35)] ring-1 ring-inset ${size === "lg" ? "gap-3 pr-5" : ""}`}
       style={{ ["--tc" as string]: TRUST_HEX[v.level], color: TRUST_HEX[v.level], boxShadow: `inset 0 0 0 1px ${TRUST_HEX[v.level]}55, 0 4px 18px rgba(0,0,0,.35)` }}>
       <TrustRing c={c} size={ring} stroke={size === "lg" ? 5 : 3.5} />
       <span className="flex flex-col leading-none">

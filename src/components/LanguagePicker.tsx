@@ -59,14 +59,14 @@ export function LanguagePicker({ compact = false, className = "inline-flex" }: {
   return (
     <>
       <button type="button" onClick={() => { setQ(""); setActive(0); setOpen(true); }} aria-haspopup="dialog"
-        className={`morph state h-10 items-center gap-2 bg-[#1c1914] px-3.5 text-sm text-fg/90 ${className}`}>
+        className={`morph state h-10 items-center gap-2 bg-[var(--s2)] px-3.5 text-sm text-fg/90 ${className}`}>
         <span aria-hidden className="text-muted">文</span>
         <span className="sr-only">{t("language")}: </span>
         <span className={compact ? "sr-only" : "max-w-[9rem] truncate"}>{lang.native}</span>
         {pending && <span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-accent border-t-transparent" />}
       </button>
       <dialog ref={dlg} data-lenis-prevent onClose={() => setOpen(false)} onClick={(e) => e.target === dlg.current && setOpen(false)} aria-label={t("language")}
-        className="m-auto mt-[10vh] w-[min(92vw,520px)] overflow-hidden rounded-[28px] bg-[#1c1914] p-0 text-fg shadow-2xl backdrop:bg-black/60">
+        className="m-auto mt-[10vh] w-[min(92vw,520px)] overflow-hidden rounded-[28px] bg-[var(--s2)] p-0 text-fg shadow-2xl backdrop:bg-black/60">
         <div className="border-b border-line p-3">
           <label htmlFor={`${uid}q`} className="sr-only">{t("searchLanguages")}</label>
           <input id={`${uid}q`} autoFocus value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey}

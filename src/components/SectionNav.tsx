@@ -22,7 +22,7 @@ export function SectionNav({ active }: { active: string }) {
               <li key={tab}>
                 <Link href={hrefFor(tab)} scroll={false} aria-current={on ? "page" : undefined}
                   className={`group state morph flex items-center gap-3 px-3 py-2 text-[15px] [--r:14px] ${on ? "bg-accent/15 text-fg" : "text-muted hover:text-fg"}`}>
-                  <span aria-hidden className={`grid h-6 w-6 place-items-center rounded-lg text-[12px] ${on ? "bg-accent text-[#0c0b0a]" : "bg-white/5 text-fg/60 group-hover:text-fg"}`}>
+                  <span aria-hidden className={`grid h-6 w-6 place-items-center rounded-lg text-[12px] ${on ? "bg-accent text-[var(--on-accent)]" : "bg-white/5 text-fg/60 group-hover:text-fg"}`}>
                     {tab === "For you" ? "✦" : tab === "Near you" ? "◎" : theme(tab).glyph}
                   </span>
                   <span className={on ? "font-semibold" : ""}>{t(`tab.${tab}`)}</span>
@@ -32,7 +32,7 @@ export function SectionNav({ active }: { active: string }) {
             );
           })}
         </ul>
-        <Link href="/#today" className="state mt-4 flex items-center gap-3 rounded-2xl bg-[#15130f] px-3 py-2.5 text-[14px] text-fg/85">
+        <Link href="/#today" className="state mt-4 flex items-center gap-3 rounded-2xl bg-[var(--s1)] px-3 py-2.5 text-[14px] text-fg/85">
           <span aria-hidden className="grid h-6 w-6 place-items-center rounded-lg bg-accent/15 text-[12px] text-accent">☀</span>{t("todayAndWeather")}
         </Link>
       </nav>
@@ -40,12 +40,12 @@ export function SectionNav({ active }: { active: string }) {
         <label htmlFor="section-select" className="sr-only">{t("sections")}</label>
         <div className="relative">
           <select id="section-select" value={TABS.includes(active) ? active : "Top"} onChange={(e) => router.push(hrefFor(e.target.value), { scroll: false })}
-            className="h-12 w-full appearance-none rounded-2xl bg-[#1c1914] px-4 pr-10 text-base font-medium text-fg outline-none">
-            {TABS.map((tab) => <option key={tab} value={tab} className="bg-[#171512]">{t(`tab.${tab}`)}</option>)}
+            className="h-12 w-full appearance-none rounded-2xl bg-[var(--s2)] px-4 pr-10 text-base font-medium text-fg outline-none">
+            {TABS.map((tab) => <option key={tab} value={tab} className="bg-[var(--card-solid)]">{t(`tab.${tab}`)}</option>)}
           </select>
           <span aria-hidden className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-muted">▾</span>
         </div>
-        {active !== "Top" && <Link href="/#today" className="mt-2 flex h-11 items-center justify-center gap-2 rounded-2xl bg-[#15130f] text-sm text-fg/85"><span aria-hidden className="text-accent">☀</span>{t("todayAndWeather")}</Link>}
+        {active !== "Top" && <Link href="/#today" className="mt-2 flex h-11 items-center justify-center gap-2 rounded-2xl bg-[var(--s1)] text-sm text-fg/85"><span aria-hidden className="text-accent">☀</span>{t("todayAndWeather")}</Link>}
       </div>
     </>
   );

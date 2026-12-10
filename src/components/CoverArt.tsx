@@ -21,12 +21,12 @@ export function CoverArt({ id, category, word, label: alt, className = "" }: { i
     <svg viewBox="0 0 400 240" preserveAspectRatio="xMinYMax slice" className={className} {...(alt ? { role: "img", "aria-label": alt } : { "aria-hidden": true })}>
       <defs>
         <radialGradient id={`${gid}a`} cx={`${r(0, 10, 50)}%`} cy={`${r(4, 10, 60)}%`} r="75%">
-          <stop offset="0" stopColor={t.a} stopOpacity=".55" />
-          <stop offset="1" stopColor={t.a} stopOpacity="0" />
+          <stop offset="0" style={{ stopColor: t.a }} stopOpacity=".55" />
+          <stop offset="1" style={{ stopColor: t.a }} stopOpacity="0" />
         </radialGradient>
         <radialGradient id={`${gid}b`} cx={`${r(8, 55, 95)}%`} cy={`${r(12, 40, 95)}%`} r="70%">
           <stop offset="0" stopColor="#f3efe6" stopOpacity=".12" />
-          <stop offset="1" stopColor={t.b} stopOpacity="0" />
+          <stop offset="1" style={{ stopColor: t.b }} stopOpacity="0" />
         </radialGradient>
         <linearGradient id={`${gid}t`} x1="0" x2="1">
           <stop offset="0" stopColor="#fff" stopOpacity=".95" />

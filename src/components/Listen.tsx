@@ -54,7 +54,7 @@ export function Listen({ parts, label, className = "", story = false }: { parts:
   if (!supported || !parts.length) return null;
 
   return (
-    <div className={`inline-flex items-center gap-1 rounded-full bg-[#1c1914] p-1 ${className}`} role="group" aria-label={label ?? t("listen")}>
+    <div className={`inline-flex items-center gap-1 rounded-full bg-[var(--s2)] p-1 ${className}`} role="group" aria-label={label ?? t("listen")}>
       {state === "idle" ? (
         <button type="button" onClick={() => speakFrom(0)} data-listen-story={story ? "" : undefined} className="state morph inline-flex h-9 items-center gap-1.5 px-3.5 text-sm">
           <svg viewBox="0 0 20 20" className="h-4 w-4 fill-accent" aria-hidden><path d="M4 7h3l4-3.5v13L7 13H4z" /><path d="M13.5 6.5a5 5 0 010 7M15.8 4.2a8.2 8.2 0 010 11.6" stroke="currentColor" strokeWidth="1.5" fill="none" className="text-accent" /></svg>
@@ -63,7 +63,7 @@ export function Listen({ parts, label, className = "", story = false }: { parts:
       ) : (
         <>
           <button type="button" onClick={() => { if (state === "playing") { speechSynthesis.pause(); setState("paused"); } else { speechSynthesis.resume(); setState("playing"); } }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-sm font-semibold text-[#0c0b0a]">
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-sm font-semibold text-[var(--on-accent)]">
             {state === "playing" ? <>❚❚ {t("pause")}</> : <>▶ {t("resume")}</>}
           </button>
           <button type="button" onClick={() => { run.current++; speechSynthesis.cancel(); setState("idle"); }} className="h-8 rounded-full px-3 text-sm text-muted hover:text-fg">■ {t("stop")}</button>

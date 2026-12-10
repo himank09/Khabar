@@ -74,18 +74,18 @@ export function Feed({ initial, tab, q, city, updatedAt }: { initial: S[]; tab: 
       <p className="sr-only" aria-live="polite">{fresh > 0 ? `${fresh} new ${fresh === 1 ? "story" : "stories"}` : ""}</p>
       {fresh > 0 && (
         <button onClick={() => { setFresh(0); router.refresh(); track({ type: "refresh_pill" }); }}
-          className="rise sticky top-[76px] z-30 mx-auto block rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-[#0c0b0a] shadow-[0_0_30px_-6px_var(--accent)]">
+          className="rise sticky top-[76px] z-30 mx-auto block rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-[var(--on-accent)] shadow-[0_0_30px_-6px_var(--accent)]">
           ↑ {fresh} {t("newStories")}
         </button>
       )}
       {q && <p className="text-sm text-muted">{t("resultsFor")} <b className="text-fg">“{q}”</b> · {stories.length} {t("stories")} · <Link href={`/ask?q=${encodeURIComponent(q)}`} className="text-accent underline-offset-2 hover:underline">{t("askAbout")} →</Link></p>}
       {tab === "Near you" && <p className="text-sm text-muted">{city ? t("nearYouNote").replace("{city}", city) : t("nearYouNone")}</p>}
       {forYouEmpty && (
-        <div className="rounded-[24px] bg-[#15130f] p-5 text-sm text-muted">
+        <div className="rounded-[24px] bg-[var(--s1)] p-5 text-sm text-muted">
           <b className="text-fg">{t("forYouTitle")}</b> {t("forYouBody")}
         </div>
       )}
-      {!stories.length && <div className="rounded-[24px] bg-[#15130f] p-10 text-center text-muted">{t("noStories")}</div>}
+      {!stories.length && <div className="rounded-[24px] bg-[var(--s1)] p-10 text-center text-muted">{t("noStories")}</div>}
       {lead && <StoryCard s={lead} variant="lead" pos={0} tab={tab} onHide={(id) => setHidden((h) => [...h, id])} />}
       <div className="grid gap-3">
         {rest.map((s, i) => <StoryCard key={s.id} s={s} pos={i + 1} tab={tab} onHide={(id) => setHidden((h) => [...h, id])} />)}

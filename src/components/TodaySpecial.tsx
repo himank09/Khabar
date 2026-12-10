@@ -13,13 +13,13 @@ function Pic({ item, className = "" }: { item: OtdItem; className?: string }) {
   const alt = item.title ? `${item.title}` : item.text.slice(0, 80);
   if (!item.image || bad) {
     return (
-      <div className={`grid place-items-center bg-[#1c1914] ${className}`} role="img" aria-label={alt}>
+      <div className={`grid place-items-center bg-[var(--s2)] ${className}`} role="img" aria-label={alt}>
         <span className="display text-5xl italic text-accent/80">{item.year ?? "✦"}</span>
       </div>
     );
   }
   return (
-    <div className={`relative overflow-hidden bg-[#1c1914] ${className}`}>
+    <div className={`relative overflow-hidden bg-[var(--s2)] ${className}`}>
       {contain && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={item.image} alt="" aria-hidden referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl brightness-50" />
@@ -81,11 +81,11 @@ export function TodaySpecial({ events, births, holidays }: { events: OtdItem[]; 
   const label: Record<Kind, string> = { events: t("events"), births: t("births"), holidays: t("observances") };
 
   return (
-    <section aria-labelledby="special-h" className="flex flex-col rounded-[28px] bg-[#15130f] p-5 md:p-6">
+    <section aria-labelledby="special-h" className="flex flex-col rounded-[28px] bg-[var(--s1)] p-5 md:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="special-h" className="display mr-auto text-[28px] leading-none">{t("special").split(" ").slice(0, -1).join(" ")} <em className="kw">{t("special").split(" ").slice(-1)}</em></h2>
         <button type="button" onClick={() => setSeed(Math.floor(Math.random() * 1e6) + 1)}
-          className="morph state inline-flex h-10 items-center gap-1.5 bg-[#24201a] px-4 text-sm text-fg/90">
+          className="morph state inline-flex h-10 items-center gap-1.5 bg-[var(--s3)] px-4 text-sm text-fg/90">
           <span aria-hidden>⤨</span>{t("surprise")}
         </button>
       </div>
@@ -102,11 +102,11 @@ export function TodaySpecial({ events, births, holidays }: { events: OtdItem[]; 
             ))}
           </div>
           <div id="otd-panel" role="tabpanel" aria-labelledby={`otd-tab-${kind}`} className="mt-4 flex-1">
-            <ul aria-live="polite" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
+            <ul aria-live="polite" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
               {shown.map((it, n) => (
                 <li key={`${kind}${seed}${it.text}`} className="wx-swap" style={{ animationDelay: `${n * 40}ms` }}>
                   <button type="button" onClick={() => setOpen(it)}
-                    className="group state flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-[#1c1914] text-left transition-transform duration-300 hover:-translate-y-1">
+                    className="group state flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-[var(--s2)] text-left transition-transform duration-300 hover:-translate-y-1">
                     <Pic item={it} className="aspect-[3/2] w-full" />
                     <span className="flex min-w-0 flex-col p-3">
                       {it.year != null && <span className="w-fit rounded-full bg-accent/15 px-2 py-0.5 font-mono text-[11px] text-accent">{it.year}</span>}
@@ -121,7 +121,7 @@ export function TodaySpecial({ events, births, holidays }: { events: OtdItem[]; 
       ) : <p className="mt-4 text-sm text-muted">{t("loading")}</p>}
 
       <dialog ref={dlg} onClose={() => setOpen(null)} onClick={(e) => e.target === dlg.current && setOpen(null)}
-        aria-labelledby="otd-dlg-h" data-lenis-prevent className="m-auto max-h-[88vh] w-[min(92vw,560px)] overflow-y-auto rounded-[28px] bg-[#1c1914] p-0 text-fg backdrop:bg-black/70">
+        aria-labelledby="otd-dlg-h" data-lenis-prevent className="m-auto max-h-[88vh] w-[min(92vw,560px)] overflow-y-auto rounded-[28px] bg-[var(--s2)] p-0 text-fg backdrop:bg-black/70">
         {open && (
           <div>
             <Pic item={open} className="aspect-[16/9] w-full" />
@@ -132,7 +132,7 @@ export function TodaySpecial({ events, births, holidays }: { events: OtdItem[]; 
               {open.extract && open.extract !== open.text && <p className="mt-3 text-sm leading-relaxed text-muted">{open.extract}</p>}
               <div className="mt-5 flex items-center justify-between gap-3">
                 {open.url ? <a href={open.url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-accent hover:underline">{t("readOnWiki")} ↗</a> : <span />}
-                <button type="button" autoFocus onClick={() => setOpen(null)} className="morph state bg-accent px-5 py-2 text-sm font-semibold text-[#0c0b0a]">{t("close")}</button>
+                <button type="button" autoFocus onClick={() => setOpen(null)} className="morph state bg-accent px-5 py-2 text-sm font-semibold text-[var(--on-accent)]">{t("close")}</button>
               </div>
             </div>
           </div>

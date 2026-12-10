@@ -42,7 +42,7 @@ export function Visual({ src, id, category, word, alt = "", className = "", eage
 
   return (
     <div ref={frame} style={vt ? { viewTransitionName: vt } : undefined} data-vt-img={rest["data-vt-img"] ? "" : undefined}
-      className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative "}overflow-hidden bg-[#171512] ${className}`}>
+      className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative "}overflow-hidden bg-[var(--card-solid)] ${className}`}>
       <CoverArt id={id} category={category} word={word} label={usable && !broken ? "" : alt} className="absolute inset-0 h-full w-full" />
       {usable && !broken && (
         <>

@@ -20,7 +20,7 @@ function Rich({ text, cites }: { text: string; cites: Msg["citations"] }) {
         const c = cites?.find((c) => c.n === Number(m[1]));
         return c ? (
           <Link key={`${key}-${i}`} href={`/story/${c.id}`} title={c.headline}
-            className="mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-soft px-1 align-text-top text-[11px] font-semibold text-accent hover:bg-accent hover:text-[#0c0b0a]">{m[1]}</Link>
+            className="mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-soft px-1 align-text-top text-[11px] font-semibold text-accent hover:bg-accent hover:text-[var(--on-accent)]">{m[1]}</Link>
         ) : <Fragment key={`${key}-${i}`} />;
       }
       return <Fragment key={`${key}-${i}`}>{part}</Fragment>;
@@ -82,7 +82,7 @@ export function AskChat() {
       )}
       <div className="flex-1 space-y-6 py-4" aria-live="polite" aria-busy={busy}>
         {msgs.map((m, i) => m.role === "user" ? (
-          <div key={i} className="rise flex justify-end"><div className="max-w-[85%] rounded-3xl rounded-br-md bg-accent px-4 py-2.5 font-medium text-[#0c0b0a]">{m.content}</div></div>
+          <div key={i} className="rise flex justify-end"><div className="max-w-[85%] rounded-3xl rounded-br-md bg-accent px-4 py-2.5 font-medium text-[var(--on-accent)]">{m.content}</div></div>
         ) : (
           <div key={i} className="rise space-y-3">
             <Rich text={m.content} cites={m.citations} />
@@ -105,7 +105,7 @@ export function AskChat() {
         <div className="glass-strong flex items-center gap-2 rounded-full p-1.5 pl-5 shadow-[0_20px_60px_-20px_rgba(0,0,0,.8)] focus-within:border-accent/60">
           <label htmlFor="ask-input" className="sr-only">{t("askTheNews")}</label>
           <input id="ask-input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask about any story…" className="h-10 flex-1 bg-transparent outline-none" autoFocus />
-          <button disabled={busy || !input.trim()} className="h-10 rounded-full bg-accent px-5 text-sm font-semibold text-[#0c0b0a] shadow-[0_0_24px_-6px_var(--accent)] transition disabled:opacity-40">{t("ask")}</button>
+          <button disabled={busy || !input.trim()} className="h-10 rounded-full bg-accent px-5 text-sm font-semibold text-[var(--on-accent)] shadow-[0_0_24px_-6px_var(--accent)] transition disabled:opacity-40">{t("ask")}</button>
         </div>
       </form>
     </div>

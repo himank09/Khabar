@@ -98,7 +98,7 @@ export function Hero({ stories }: { stories: S[] }) {
               </Link>
               <p className="mt-4 line-clamp-4 text-base leading-relaxed text-fg/75 md:text-[17px]"><StoryTldr id={s.id} text={truncate(s.summary?.tldr || s.snippet || "", 240)} /></p>
               <div className="mt-auto flex flex-wrap items-center gap-4 pt-6">
-                <Link href={`/story/${s.id}`} onClick={(e) => { morphFrom(e, s.id); open(); }} className="morph state inline-flex items-center gap-2 bg-accent px-5 py-3 text-sm font-semibold text-[#0c0b0a]">
+                <Link href={`/story/${s.id}`} onClick={(e) => { morphFrom(e, s.id); open(); }} className="morph state inline-flex items-center gap-2 bg-accent px-5 py-3 text-sm font-semibold text-[var(--on-accent)]">
                   {t("readStory")} <span aria-hidden>→</span>
                 </Link>
                 <SourceStack sources={s.sources} total={s.sources.length} />
@@ -118,8 +118,8 @@ export function Hero({ stories }: { stories: S[] }) {
               ))}
             </div>
             <div className="flex gap-1.5">
-              <button onClick={() => go(-1)} aria-label={t("previous")} className="morph state grid h-10 w-10 place-items-center bg-[#24201a]">←</button>
-              <button onClick={() => go(1)} aria-label={t("next")} className="morph state grid h-10 w-10 place-items-center bg-[#24201a]">→</button>
+              <button onClick={() => go(-1)} aria-label={t("previous")} className="morph state grid h-10 w-10 place-items-center bg-[var(--s3)]">←</button>
+              <button onClick={() => go(1)} aria-label={t("next")} className="morph state grid h-10 w-10 place-items-center bg-[var(--s3)]">→</button>
             </div>
           </div>
         </div>

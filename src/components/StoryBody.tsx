@@ -36,10 +36,10 @@ export function StoryBody({ id, headline, summary, fallback }: { id: number; hea
     <div className="space-y-6" lang={tr?.summary && !showOriginal ? lang.code : "en"}>
       <div className="flex flex-wrap items-center gap-3">
         <Listen parts={spoken} story />
-        <div className="inline-flex rounded-full bg-[#1c1914] p-1 text-sm" role="group" aria-label={t("simpleLanguage")}>
+        <div className="inline-flex rounded-full bg-[var(--s2)] p-1 text-sm" role="group" aria-label={t("simpleLanguage")}>
           {([[t("standard"), false], [t("eli5"), true]] as [string, boolean][]).map(([label, v]) => (
             <button key={label} type="button" aria-pressed={eli5 === v} onClick={() => { setEli5(v); if (v) track({ type: "eli5_toggle", cluster_id: id }); }}
-              className={`morph state px-3.5 py-1.5 ${eli5 === v ? "bg-accent font-medium text-[#0c0b0a]" : "text-muted hover:text-fg"}`}>{label}</button>
+              className={`morph state px-3.5 py-1.5 ${eli5 === v ? "bg-accent font-medium text-[var(--on-accent)]" : "text-muted hover:text-fg"}`}>{label}</button>
           ))}
         </div>
         {tr?.summary && (
@@ -51,14 +51,14 @@ export function StoryBody({ id, headline, summary, fallback }: { id: number; hea
       <p className="display text-[26px] leading-snug text-fg/95 md:text-[30px]">{eli5 ? s.eli5 : s.tldr}</p>
       {!eli5 && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <section className="rounded-[28px] bg-[#15130f] p-6 sm:col-span-2" aria-labelledby="wwk">
+          <section className="rounded-[28px] bg-[var(--s1)] p-6 sm:col-span-2" aria-labelledby="wwk">
             <h2 id="wwk" className="font-mono text-[11px] font-semibold uppercase tracking-[.2em] text-accent">{t("whatWeKnow")}</h2>
             <ul className="mt-3 space-y-2.5">
               {s.what_we_know.map((w, i) => <li key={i} className="flex gap-2.5 leading-relaxed"><span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />{w}</li>)}
             </ul>
           </section>
           {s.unclear.length > 0 && (
-            <section className="rounded-[28px] bg-[#15130f] p-6" aria-labelledby="unc">
+            <section className="rounded-[28px] bg-[var(--s1)] p-6" aria-labelledby="unc">
               <h2 id="unc" className="font-mono text-[11px] font-semibold uppercase tracking-[.2em] text-fg/75">{t("stillUnclear")}</h2>
               <ul className="mt-3 space-y-2.5 text-[15px]">
                 {s.unclear.map((w, i) => <li key={i} className="flex gap-2.5 leading-relaxed"><span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-fg/50" />{w}</li>)}

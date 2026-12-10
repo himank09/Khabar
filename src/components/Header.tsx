@@ -20,7 +20,7 @@ export function Header() {
   }, []);
   if (path.startsWith("/admin")) return null;
   return (
-    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? "bg-[#100e0c] shadow-[0_8px_24px_-16px_rgba(0,0,0,.9)]" : "bg-transparent"}`}>
+    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? "bg-[var(--bg-2)] shadow-[0_8px_24px_-16px_rgba(0,0,0,.9)]" : "bg-transparent"}`}>
       <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4">
         <Link href="/" className="group flex shrink-0 items-baseline gap-3">
           <span className="sr-only">Khabar</span>
@@ -42,12 +42,12 @@ export function Header() {
             <label htmlFor="site-search" className="sr-only">{t("search")}</label>
             <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 fill-muted"><path d="M8.5 3a5.5 5.5 0 014.38 8.82l3.65 3.65a.75.75 0 11-1.06 1.06l-3.65-3.65A5.5 5.5 0 118.5 3zm0 1.5a4 4 0 100 8 4 4 0 000-8z" /></svg>
             <input id="site-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")}
-              className="h-10 w-full rounded-full bg-[#1c1914] pl-10 pr-3 text-sm outline-none transition placeholder:text-muted focus:bg-[#24201a] focus:ring-2 focus:ring-accent/50" />
+              className="h-10 w-full rounded-full bg-[var(--s2)] pl-10 pr-3 text-sm outline-none transition placeholder:text-muted focus:bg-[var(--s3)] focus:ring-2 focus:ring-accent/50" />
           </div>
         </form>
         <LanguagePicker className="hidden md:inline-flex" />
         <LanguagePicker compact className="inline-flex md:hidden" />
-        <Link href="/ask" className="group morph state inline-flex h-10 shrink-0 items-center gap-1.5 bg-accent px-4 text-sm font-semibold text-[#0c0b0a] [--r:16px]">
+        <Link href="/ask" className="group morph state inline-flex h-10 shrink-0 items-center gap-1.5 bg-accent px-4 text-sm font-semibold text-[var(--on-accent)] [--r:16px]">
           <span aria-hidden className="transition group-hover:rotate-90">✦</span> {t("ask")}
         </Link>
       </div>

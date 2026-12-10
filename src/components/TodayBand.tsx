@@ -42,7 +42,7 @@ export function Ticker({ quotes }: { quotes: Quote[] }) {
     );
   });
   return (
-    <div className="marquee overflow-hidden rounded-full bg-[#15130f] py-2.5" role="region" aria-label="Markets">
+    <div className="marquee overflow-hidden rounded-full bg-[var(--s1)] py-2.5" role="region" aria-label="Markets">
       <div className="marquee-track">{row}{row.map((r) => <span key={`${r.key}-2`} className="contents">{r}</span>)}</div>
     </div>
   );
@@ -72,9 +72,9 @@ export async function TodayBand({ lang = "en" }: { lang?: string }) {
   return (
     <section id="today" aria-labelledby="today-h" className="scroll-mt-24 space-y-6">
       <TodayLine line={line} weekday={today?.weekday ?? ""} dateLabel={today?.dateLabel ?? ""} />
-      <div className="grid items-stretch gap-5 xl:grid-cols-2">
-        <WeatherCard initial={weatherL} />
+      <div className="grid gap-5">
         <TodaySpecial events={today?.events ?? []} births={today?.births ?? []} holidays={today?.holidays ?? []} />
+        <WeatherCard initial={weatherL} />
       </div>
       <Ticker quotes={quotes} />
     </section>
@@ -90,7 +90,7 @@ export function TodaySkeleton() {
   return (
     <div className="space-y-6" aria-hidden>
       <div className="skeleton h-4 w-48" /><div className="skeleton h-14 w-2/3" /><div className="skeleton h-16 w-full" />
-      <div className="grid gap-5 xl:grid-cols-2"><div className="skeleton h-[640px] rounded-[28px]" /><div className="skeleton h-[640px] rounded-[28px]" /></div>
+      <div className="grid gap-5"><div className="skeleton h-[420px] rounded-[28px]" /><div className="skeleton h-[250px] rounded-[28px]" /></div>
     </div>
   );
 }
@@ -100,7 +100,7 @@ export async function TodayMini({ label, lang = "en" }: { label: string; lang?: 
   const w0 = await getWeather().catch(() => null);
   const w = w0 ? await localizeWeather(w0, lang) : null;
   return (
-    <Link href="/#today" className="state rise flex items-center gap-3 rounded-[24px] bg-[#15130f] px-4 py-3 text-sm">
+    <Link href="/#today" className="state rise flex items-center gap-3 rounded-[24px] bg-[var(--s1)] px-4 py-3 text-sm">
       {w && <><WeatherIconServer kind={w.kind} isDay={w.isDay} className="h-8 w-8 shrink-0" /><span className="font-mono text-lg tabular-nums">{w.temp}°</span><span className="truncate text-fg/80">{w.place} · {w.label}</span></>}
       <span className="ml-auto shrink-0 font-medium text-accent">{label} →</span>
     </Link>

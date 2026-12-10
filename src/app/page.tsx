@@ -32,7 +32,7 @@ async function mostRead(): Promise<S[]> {
 
 function SideBox({ title, children, dot }: { title: string; children: React.ReactNode; dot?: string }) {
   return (
-    <section className="rounded-[24px] bg-[#15130f] p-5">
+    <section className="rounded-[24px] bg-[var(--s1)] p-5">
       <h2 className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-muted">
         {dot && <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${dot}`} />}{title}
       </h2>
@@ -127,7 +127,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
       )}
 
       {!isFront && !q && (
-        <section className="rise relative overflow-hidden rounded-[32px] bg-[#15130f] p-7 md:p-10">
+        <section className="rise relative overflow-hidden rounded-[32px] bg-[var(--s1)] p-7 md:p-10">
           <p className="font-mono text-[10px] uppercase tracking-[.25em] text-muted">{t("sections")}</p>
           <h1 className="display mt-2 text-[clamp(40px,6vw,80px)] leading-[1.02]">
             {tab === "Near you" && (geo.city || state) ? <>{t("tab.Near you")} · <em className="kw">{geo.city || state}</em></> : <em className="kw">{t(`tab.${tab}`)}</em>}
@@ -170,7 +170,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               <div className="divide-y divide-line">{popular.map((s, i) => <StoryCard key={s.id} s={s} variant="compact" pos={i} tab="popular" />)}</div>
             </SideBox>
           )}
-          <section className="rounded-[24px] bg-[#15130f] p-5 text-xs leading-relaxed text-muted">
+          <section className="rounded-[24px] bg-[var(--s1)] p-5 text-xs leading-relaxed text-muted">
             <h2 className="display text-xl text-fg">{t("howWorks")}</h2>
             <p className="mt-2">{t("howWorksBody")}</p>
             <Link href="/ask" className="mt-3 inline-block font-semibold text-accent hover:underline">{t("askTheNews")} →</Link>

@@ -6,31 +6,40 @@ import { useLang, useT } from "./I18n";
 type Place = { name: string; region?: string; lat: number; lon: number };
 const RECENT_KEY = "kh_places";
 
+/** Layered, "3D" weather icon: lit gradients, a soft contact shadow, back and front clouds drifting at different depths. */
 export function WeatherIcon({ kind, isDay, className = "h-12 w-12" }: { kind: WeatherKind; isDay: boolean; className?: string }) {
-  const sun = isDay ? "#e0a458" : "#d9d2c3";
+  const id = useId().replace(/:/g, "");
+  const cloudy = kind !== "clear";
   return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      {(kind === "clear" || kind === "partly") && (
-        isDay ? (
-          <g className="wx-sun">
-            <circle cx="26" cy="26" r="11" fill={sun} />
-            {Array.from({ length: 8 }).map((_, i) => (
-              <rect key={i} x="25" y="6" width="2.5" height="7" rx="1.2" fill={sun} transform={`rotate(${i * 45} 26 26)`} />
-            ))}
-          </g>
-        ) : (
-          <path d="M34 14a14 14 0 1 0 12 20 11 11 0 0 1-12-20z" fill={sun} />
-        )
-      )}
-      {kind !== "clear" && (
-        <g className="wx-cloud">
-          <path d="M20 46h26a9 9 0 0 0 0-18 13 13 0 0 0-25 3 7.5 7.5 0 0 0-1 15z" fill={kind === "storm" ? "#7a7369" : "#ece6da"} fillOpacity={kind === "partly" ? 0.92 : 1} />
+    <svg viewBox="0 0 64 64" className={`overflow-visible ${className}`} aria-hidden>
+      <defs>
+        <radialGradient id={`${id}s`} cx="38%" cy="35%" r="70%"><stop offset="0" stopColor="#ffe3a8" /><stop offset=".55" stopColor="#f0b35c" /><stop offset="1" stopColor="#c9822e" /></radialGradient>
+        <radialGradient id={`${id}g`}><stop offset="0" stopColor="#f0b35c" stopOpacity=".55" /><stop offset="1" stopColor="#f0b35c" stopOpacity="0" /></radialGradient>
+        <radialGradient id={`${id}m`} cx="35%" cy="30%" r="75%"><stop offset="0" stopColor="#fbf6ea" /><stop offset="1" stopColor="#b9b2a4" /></radialGradient>
+        <linearGradient id={`${id}c`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={kind === "storm" ? "#9a9286" : "#ffffff"} /><stop offset="1" stopColor={kind === "storm" ? "#5d574f" : "#cfc8bb"} /></linearGradient>
+        <linearGradient id={`${id}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d8d1c4" /><stop offset="1" stopColor="#8f897e" /></linearGradient>
+      </defs>
+      <ellipse cx="32" cy="60" rx="18" ry="2.6" fill="#000" opacity=".35" />
+      {(kind === "clear" || kind === "partly") && (isDay ? (
+        <g transform={cloudy ? "translate(-4 -4)" : undefined}>
+          <circle cx="28" cy="26" r="20" fill={`url(#${id}g)`} className="wx-pulse" />
+          <g className="wx-sun">{Array.from({ length: 8 }).map((_, i) => <rect key={i} x="26.8" y="3" width="2.6" height="7" rx="1.3" fill="#f0b35c" transform={`rotate(${i * 45} 28 26)`} />)}</g>
+          <circle cx="28" cy="26" r="11" fill={`url(#${id}s)`} />
+        </g>
+      ) : (
+        <g transform={cloudy ? "translate(-4 -4)" : undefined}><circle cx="30" cy="26" r="18" fill={`url(#${id}g)`} opacity=".4" /><path d="M36 12a14 14 0 1 0 12 20 11 11 0 0 1-12-20z" fill={`url(#${id}m)`} /></g>
+      ))}
+      {cloudy && kind !== "partly" && <path className="wx-cloud-back" d="M30 36h20a7 7 0 0 0 0-14 10 10 0 0 0-19 2 6 6 0 0 0-1 12z" fill={`url(#${id}b)`} opacity=".9" />}
+      {cloudy && (
+        <g className="wx-cloud" style={{ filter: "drop-shadow(0 3px 2.5px rgba(0,0,0,.35))" }}>
+          <path d="M16 48h28a9 9 0 0 0 0-18 13 13 0 0 0-25 3 7.5 7.5 0 0 0-3 15z" fill={`url(#${id}c)`} />
+          <path d="M19 34a11 11 0 0 1 9-6" stroke="#fff" strokeOpacity=".8" strokeWidth="1.6" fill="none" strokeLinecap="round" />
         </g>
       )}
-      {kind === "rain" && [24, 32, 40].map((x, i) => <rect key={x} className="wx-drop" style={{ animationDelay: `${i * 0.3}s` }} x={x} y="50" width="2" height="7" rx="1" fill="#a9c4d6" />)}
-      {kind === "storm" && <path d="M33 47l-5 9h5l-3 7 8-11h-5l3-5z" fill="#e0a458" />}
-      {kind === "snow" && [24, 32, 40].map((x, i) => <circle key={x} className="wx-drop" style={{ animationDelay: `${i * 0.3}s` }} cx={x} cy="53" r="2" fill="#fff" />)}
-      {kind === "fog" && [48, 54].map((y) => <rect key={y} x="14" y={y} width="36" height="2.5" rx="1.2" fill="#d9d2c3" opacity=".7" />)}
+      {kind === "rain" && [22, 30, 38].map((x, i) => <rect key={x} className="wx-drop" style={{ animationDelay: `${i * 0.3}s` }} x={x} y="51" width="2.2" height="7" rx="1.1" fill="#8fb8d6" />)}
+      {kind === "storm" && <path d="M31 47l-5 9h5l-3 7 8-11h-5l3-5z" fill="#f0b35c" className="wx-flash" />}
+      {kind === "snow" && [22, 30, 38].map((x, i) => <circle key={x} className="wx-drop" style={{ animationDelay: `${i * 0.3}s` }} cx={x} cy="54" r="2" fill="#fff" />)}
+      {kind === "fog" && [50, 55].map((y, i) => <rect key={y} className="wx-cloud-back" style={{ animationDelay: `${i * 0.8}s` }} x="12" y={y} width="40" height="2.6" rx="1.3" fill="#d9d2c3" opacity=".7" />)}
     </svg>
   );
 }
@@ -69,7 +78,7 @@ function aqiInfo(aqi: number) {
 
 function Stat({ label, value, sub, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="rounded-[18px] bg-[#1c1914] p-3">
+    <div className="rounded-[18px] bg-[var(--s2)] p-3">
       <div className="text-[11px] uppercase tracking-wider text-muted">{label}</div>
       <div className="mt-1 font-mono text-lg tabular-nums">{value}</div>
       {sub && <div className="text-xs text-muted">{sub}</div>}
@@ -94,6 +103,7 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
   const [recent, setRecent] = useState<Place[]>([]);
   const [msg, setMsg] = useState("");
   const [searching, setSearching] = useState(false);
+  const [more, setMore] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -187,128 +197,172 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
   const span = w ? Math.max(...w.daily.map((d) => d.hi), w.hi) - Math.min(...w.daily.map((d) => d.lo), w.lo) || 1 : 1;
   const minLo = w ? Math.min(...w.daily.map((d) => d.lo), w.lo) : 0;
 
-  const chip = (on: boolean) => `morph state inline-flex h-9 shrink-0 items-center gap-1.5 px-3.5 text-[13px] ${on ? "bg-accent text-[#0c0b0a] font-semibold" : "bg-[#1c1914] text-fg/85"}`;
+  const chip = (on: boolean) => `morph state inline-flex h-8 shrink-0 items-center gap-1.5 px-3 text-[12.5px] ${on ? "bg-accent text-[var(--on-accent)] font-semibold" : "bg-[var(--s2)] text-fg/85"}`;
   const chips = [...recent, ...POPULAR.filter((p) => !recent.some((r) => r.name === p.name))].slice(0, 10);
+  const L = w ? sourceLinks(w) : null;
+  const src = (href: string | undefined, name: string, label: string, cls: string, children: React.ReactNode) => (
+    <a href={href} target="_blank" rel="noopener noreferrer" title={`${label} · ${t("openSource")}: ${name}`} aria-label={`${label}. ${t("openSource")}: ${name}`} className={`state ${cls}`}>{children}</a>
+  );
+  const pill = (href: string | undefined, name: string, label: string, value: React.ReactNode, icon: string) =>
+    src(href, name, label, "tilt-sm inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--s2)] px-3 text-[12.5px] text-fg/90", <><span aria-hidden className="text-accent">{icon}</span><span className="text-muted">{label}</span><b className="font-mono font-medium tabular-nums">{value}</b></>);
 
   return (
     <section id="weather" aria-labelledby="wx-h" data-speak={w ? `${t("weatherFor")} ${w.place}: ${w.temp}°, ${w.label}. ${w.tip}` : undefined}
-      className="relative flex scroll-mt-24 flex-col rounded-[28px] bg-[#15130f] p-5 md:p-6">
+      className="tilt-card relative scroll-mt-24 rounded-[28px] bg-[var(--s1)] p-4 md:p-5">
       <h2 id="wx-h" className="sr-only">{t("weather")}</h2>
+      <p className="sr-only" aria-live="polite">{msg}</p>
 
-      {/* The city is the control: tap it to search anywhere */}
-      <div className="relative">
-        {!searching ? (
-          <button type="button" onClick={openSearch} aria-label={`${t("changeCity")}: ${w?.place ?? ""}`}
-            className="state group -ml-2 flex max-w-full items-center gap-2.5 rounded-2xl px-2 py-1 text-left">
-            <span className="display truncate text-[clamp(28px,3vw,40px)] leading-tight">{w?.place ?? t("weather")}</span>
-            <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/15 text-accent transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110">
-              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M20 20l-4.6-4.6" /></svg>
-            </span>
-          </button>
-        ) : (
-          <div className="rise">
-            <label htmlFor="wx-search" className="sr-only">{t("searchPlace")}</label>
-            <input id="wx-search" ref={input} value={q} onChange={(e) => onType(e.target.value)} onKeyDown={onKey} onFocus={() => results.length && setOpen(true)}
-              onBlur={() => setTimeout(() => { setOpen(false); if (!q) setSearching(false); }, 180)}
-              role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
-              aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-              placeholder={t("searchPlace")} autoComplete="off"
-              className="h-14 w-full rounded-full bg-[#24201a] px-5 text-lg outline-none ring-2 ring-accent/60 placeholder:text-muted" />
-            {open && (
-              <ul id={listId} role="listbox" className="absolute inset-x-0 top-16 z-30 overflow-hidden rounded-[20px] bg-[#24201a] py-1 shadow-2xl">
-                {results.length ? results.map((p, i) => (
-                  <li key={p.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}
-                    onMouseDown={(e) => { e.preventDefault(); load(p); }}
-                    className={`cursor-pointer px-5 py-3 text-[15px] ${i === active ? "bg-accent/15 text-fg" : "text-fg/85 hover:bg-white/5"}`}>
-                    {p.name} <span className="text-xs text-muted">{p.region}</span>
-                  </li>
-                )) : <li className="px-5 py-3 text-sm text-muted">{t("noPlaces")}</li>}
-              </ul>
+      <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
+        {/* left: place, temperature, icon */}
+        <div className="min-w-0">
+          <div className="relative">
+            {!searching ? (
+              <button type="button" onClick={openSearch} aria-label={`${t("changeCity")}: ${w?.place ?? ""}`}
+                className="state group -ml-2 flex max-w-full items-center gap-2 rounded-2xl px-2 py-0.5 text-left">
+                <span className="display truncate text-[28px] leading-tight">{w?.place ?? t("weather")}</span>
+                <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/15 text-accent transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M20 20l-4.6-4.6" /></svg>
+                </span>
+              </button>
+            ) : (
+              <div className="rise">
+                <label htmlFor="wx-search" className="sr-only">{t("searchPlace")}</label>
+                <input id="wx-search" ref={input} value={q} onChange={(e) => onType(e.target.value)} onKeyDown={onKey} onFocus={() => results.length && setOpen(true)}
+                  onBlur={() => setTimeout(() => { setOpen(false); if (!q) setSearching(false); }, 180)}
+                  role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
+                  aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+                  placeholder={t("searchPlace")} autoComplete="off"
+                  className="h-11 w-full rounded-full bg-[var(--s3)] px-4 text-base outline-none ring-2 ring-accent/60 placeholder:text-muted" />
+                {open && (
+                  <ul id={listId} role="listbox" className="absolute inset-x-0 top-12 z-30 overflow-hidden rounded-[20px] bg-[var(--s3)] py-1 shadow-2xl">
+                    {results.length ? results.map((p, i) => (
+                      <li key={p.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}
+                        onMouseDown={(e) => { e.preventDefault(); load(p); }}
+                        className={`cursor-pointer px-4 py-2.5 text-[15px] ${i === active ? "bg-accent/15 text-fg" : "text-fg/85 hover:bg-white/5"}`}>
+                        {p.name} <span className="text-xs text-muted">{p.region}</span>
+                      </li>
+                    )) : <li className="px-4 py-2.5 text-sm text-muted">{t("noPlaces")}</li>}
+                  </ul>
+                )}
+              </div>
             )}
+          </div>
+          {w ? (
+            <div className={`mt-1 flex items-center gap-3 transition-opacity duration-300 ${busy ? "opacity-50" : ""}`} aria-busy={busy}>
+              {src(L!.point, "Windy (ECMWF)", t("forecast"), "tilt-sm -ml-1 flex items-center gap-2 rounded-2xl px-1 py-1",
+                <>
+                  <span key={`${w.kind}${w.isDay}${w.place}`} className="wx-swap wx-3d"><WeatherIcon kind={w.kind} isDay={w.isDay} className="h-[72px] w-[72px]" /></span>
+                  <span>
+                    <span className="block font-mono text-[52px] font-light leading-none tracking-tight"><CountUp value={w.temp} />°</span>
+                    <span key={w.label + w.place} className="wx-swap mt-1 block text-[13px] text-fg/80">{w.label} · <CountUp value={w.hi} />°/<CountUp value={w.lo} />°</span>
+                  </span>
+                </>)}
+            </div>
+          ) : <div className="skeleton mt-2 h-20 w-56" aria-hidden />}
+        </div>
+
+        {/* right: next hours, metric pills */}
+        {w && L && (
+          <div className="min-w-0 space-y-3">
+            <ol key={w.place} className="grid grid-cols-8 gap-1" aria-label={t("next12")}>
+              {w.hourly.slice(0, 8).map((h, i) => (
+                <li key={h.time} className={`wx-swap ${i > 5 ? "hidden sm:block" : ""}`} style={{ animationDelay: `${i * 25}ms` }}>
+                  {src(L.point, "Windy (ECMWF)", `${i === 0 ? t("now") : hhmm(h.time)} ${h.temp}°`, "tilt-sm flex flex-col items-center rounded-[14px] bg-[var(--s2)] py-1.5 text-center",
+                    <>
+                      <span className="text-[10px] text-muted">{i === 0 ? t("now") : hhmm(h.time)}</span>
+                      <WeatherIcon kind={h.kind} isDay={h.isDay} className="my-0.5 h-6 w-6" />
+                      <span className="font-mono text-[13px] tabular-nums">{h.temp}°</span>
+                    </>)}
+                </li>
+              ))}
+            </ol>
+            <div className="flex flex-wrap gap-1.5">
+              {pill(L.humidity, "Windy", t("humidity"), <><CountUp value={w.humidity} />%</>, "💧")}
+              {pill(L.wind, "Windy", t("wind"), <><CountUp value={w.wind} /> km/h <span aria-hidden className="inline-block transition-transform duration-700" style={{ transform: `rotate(${w.windDir + 180}deg)` }}>↑</span></>, "≋")}
+              {pill(L.rain, "Windy", t("rainChance"), <><CountUp value={w.rainChance} />%</>, "☂")}
+              {pill(L.uv, "Windy", t("uv"), <>{w.uv} · {uvWord(w.uv)}</>, "☀")}
+              {aqi && pill(L.aqi, "WAQI (aqicn.org)", "AQI", <span style={{ color: aqi.color }}><CountUp value={w.aqi ?? 0} /> · {t(aqi.key)}</span>, "◍")}
+              {pill(L.sun, "timeanddate.com", `${t("sunrise")}/${t("sunset")}`, <>{hhmm(w.sunrise)}–{hhmm(w.sunset)}</>, "◐")}
+            </div>
           </div>
         )}
       </div>
 
-      <div className="no-scrollbar -mx-1 mt-3 flex flex-wrap gap-1.5 px-1" aria-label={t("recentPlaces")}>
+      {/* city chips + "More" */}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label={t("recentPlaces")}>
         <button type="button" onClick={locate} className={chip(false)}><span aria-hidden className="text-accent">◎</span>{t("useLocation")}</button>
-        {chips.map((p) => (
+        {chips.slice(0, 6).map((p) => (
           <button key={p.name} type="button" onClick={() => load(p, true)} aria-pressed={w?.place === p.name} className={chip(w?.place === p.name)}>{p.name}</button>
         ))}
+        {w && (
+          <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-controls="wx-more"
+            className="morph state ml-auto inline-flex h-8 items-center gap-1.5 bg-accent/15 px-3.5 text-[12.5px] font-semibold text-accent">
+            {more ? t("less") : t("more")} <span aria-hidden className={`inline-block transition-transform duration-300 ${more ? "rotate-180" : ""}`}>▾</span>
+          </button>
+        )}
       </div>
 
-      <p className="sr-only" aria-live="polite">{msg}</p>
-
-      {w ? (
-        <div className={`mt-5 flex flex-1 flex-col gap-5 transition-opacity duration-300 ${busy ? "opacity-50" : "opacity-100"}`} aria-busy={busy}>
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="font-mono text-[clamp(56px,6vw,84px)] font-light leading-none tracking-tight"><CountUp value={w.temp} />°</p>
-              <p key={w.label + w.place} className="wx-swap mt-2 text-[15px] text-fg/85">{w.label} · {t("feels")} <CountUp value={w.feels} />° · <CountUp value={w.hi} />° / <CountUp value={w.lo} />°</p>
+      {/* the drawer: tip, 5 days, air detail, all sources */}
+      {w && L && (
+        <div id="wx-more" className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(.05,.7,.1,1)] ${more ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`} aria-hidden={!more} inert={!more}>
+          <div className="min-h-0 overflow-hidden">
+            <div className="mt-4 grid gap-4 border-t border-line pt-4 md:grid-cols-2">
+              <div>
+                <p className="rounded-[16px] bg-accent/[.09] px-3.5 py-2.5 text-sm text-fg/90"><span aria-hidden className="mr-1.5 text-accent">✦</span>{w.tip}</p>
+                {aqi && src(L.aqi, "WAQI (aqicn.org)", t("airQuality"), "tilt-sm mt-2 block rounded-[16px] bg-[var(--s2)] p-3",
+                  <>
+                    <span className="flex items-baseline justify-between gap-2 text-[11px] uppercase tracking-wider text-muted">{t("airQuality")} (US AQI)<span className="normal-case" style={{ color: aqi.color }}>{t(aqi.key)}</span></span>
+                    <span className="mt-1 flex items-baseline gap-3"><span className="font-mono text-2xl" style={{ color: aqi.color }}>{w.aqi}</span>
+                      {w.pm25 != null && <span className="text-xs text-muted">PM2.5 <b className="font-mono text-fg/85">{w.pm25}</b></span>}
+                      {w.pm10 != null && <span className="text-xs text-muted">PM10 <b className="font-mono text-fg/85">{w.pm10}</b></span>}</span>
+                    <span className="relative mt-2 block h-1.5 rounded-full" aria-hidden style={{ background: `linear-gradient(90deg, ${AQI_STOPS.join(",")})` }}>
+                      <span className="absolute -top-1 h-3.5 w-1 -translate-x-1/2 rounded-full bg-fg shadow" style={{ left: `${Math.min(100, ((w.aqi ?? 0) / 300) * 100)}%` }} />
+                    </span>
+                  </>)}
+              </div>
+              <ul className="divide-y divide-line" aria-label={t("next5")}>
+                {w.daily.map((d) => (
+                  <li key={d.date}>
+                    {src(L.point, "Windy (ECMWF)", `${dayName(d.date)} ${d.hi}°/${d.lo}°`, "grid grid-cols-[3.2rem_1.75rem_2.4rem_1fr_2.4rem] items-center gap-2 rounded-lg py-1.5 text-sm",
+                      <>
+                        <span className="text-fg/85">{dayName(d.date)}</span>
+                        <WeatherIcon kind={d.kind} isDay className="h-6 w-6" />
+                        <span className="text-right font-mono tabular-nums text-muted">{d.lo}°</span>
+                        <span className="relative h-1.5 rounded-full bg-white/10" aria-hidden>
+                          <span className="absolute inset-y-0 rounded-full bg-gradient-to-r from-[#a9c4d6] to-accent" style={{ left: `${((d.lo - minLo) / span) * 100}%`, right: `${100 - ((d.hi - minLo) / span) * 100}%` }} />
+                        </span>
+                        <span className="font-mono tabular-nums">{d.hi}°</span>
+                      </>)}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <span key={`${w.kind}${w.isDay}${w.place}`} className="wx-swap"><WeatherIcon kind={w.kind} isDay={w.isDay} className="h-24 w-24 shrink-0" /></span>
-          </div>
-          <p key={w.tip} className="wx-swap rounded-[18px] bg-accent/[.09] px-4 py-3 text-sm text-fg/90"><span aria-hidden className="mr-1.5 text-accent">✦</span>{w.tip}</p>
-
-          <div>
-            <h3 className="text-[11px] uppercase tracking-wider text-muted">{t("next12")}</h3>
-            <ol key={w.place} className="mt-2 grid grid-cols-6 gap-1.5">
-              {w.hourly.map((h, i) => (
-                <li key={h.time} className="wx-swap flex flex-col items-center rounded-[14px] bg-[#1c1914] py-2 text-center" style={{ animationDelay: `${i * 25}ms` }}>
-                  <span className="text-[10px] text-muted">{i === 0 ? t("now") : hhmm(h.time)}</span>
-                  <WeatherIcon kind={h.kind} isDay={h.isDay} className="my-1 h-7 w-7" />
-                  <span className="font-mono text-sm tabular-nums">{h.temp}°</span>
-                  <span className="h-3.5 text-[10px] text-[#a9c4d6]">{h.rain >= 20 ? `${h.rain}%` : ""}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
-            <Stat label={`${t("sunrise")} / ${t("sunset")}`} value={<>{hhmm(w.sunrise)}<span className="text-muted"> · </span>{hhmm(w.sunset)}</>} />
-            <Stat label={t("wind")} value={<><CountUp value={w.wind} /> <span className="text-xs">km/h</span></>}
-              sub={<span className="inline-flex items-center gap-1"><span aria-hidden className="inline-block transition-transform duration-700" style={{ transform: `rotate(${w.windDir + 180}deg)` }}>↑</span>{["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(w.windDir / 45) % 8]}</span>} />
-            <Stat label={t("uv")} value={w.uv} sub={uvWord(w.uv)} />
-            <Stat label={`${t("humidity")} · ${t("rainChance")}`} value={<><CountUp value={w.humidity} />%<span className="text-muted"> · </span><CountUp value={w.rainChance} />%</>} />
-          </div>
-
-          {aqi && (
-            <div className="rounded-[18px] bg-[#1c1914] p-3.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[11px] uppercase tracking-wider text-muted">{t("airQuality")} (US AQI)</span>
-                <span className="text-xs" style={{ color: aqi.color }}>{t(aqi.key)}</span>
-              </div>
-              <div className="mt-1 flex items-baseline gap-3">
-                <span className="font-mono text-2xl" style={{ color: aqi.color }}><CountUp value={w.aqi ?? 0} /></span>
-                {w.pm25 != null && <span className="text-xs text-muted">PM2.5 <b className="font-mono text-fg/85">{w.pm25}</b></span>}
-                {w.pm10 != null && <span className="text-xs text-muted">PM10 <b className="font-mono text-fg/85">{w.pm10}</b></span>}
-              </div>
-              <div className="relative mt-2 h-1.5 rounded-full" aria-hidden style={{ background: `linear-gradient(90deg, ${AQI_STOPS.join(",")})` }}>
-                <span className="absolute -top-1 h-3.5 w-1 -translate-x-1/2 rounded-full bg-fg shadow transition-[left] duration-700" style={{ left: `${Math.min(100, ((w.aqi ?? 0) / 300) * 100)}%` }} />
-              </div>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {chips.slice(6).map((p) => <button key={p.name} type="button" onClick={() => load(p, true)} className={chip(w.place === p.name)}>{p.name}</button>)}
             </div>
-          )}
-
-          <div className="mt-auto">
-            <h3 className="text-[11px] uppercase tracking-wider text-muted">{t("next5")}</h3>
-            <ul className="mt-1 divide-y divide-line">
-              {w.daily.map((d) => (
-                <li key={d.date} className="grid grid-cols-[3.2rem_1.75rem_2.4rem_1fr_2.4rem] items-center gap-2 py-2 text-sm">
-                  <span className="text-fg/85">{dayName(d.date)}</span>
-                  <WeatherIcon kind={d.kind} isDay className="h-6 w-6" />
-                  <span className="text-right font-mono tabular-nums text-muted">{d.lo}°</span>
-                  <span className="relative h-1.5 rounded-full bg-white/10" aria-hidden>
-                    <span className="absolute inset-y-0 rounded-full bg-gradient-to-r from-[#a9c4d6] to-accent transition-all duration-700"
-                      style={{ left: `${((d.lo - minLo) / span) * 100}%`, right: `${100 - ((d.hi - minLo) / span) * 100}%` }} />
-                  </span>
-                  <span className="font-mono tabular-nums">{d.hi}°</span>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
-      ) : (
-        <div className="mt-6 space-y-3" aria-hidden><div className="skeleton h-20 w-40" /><div className="skeleton h-24" /><div className="skeleton h-40" /></div>
       )}
+
+      <p className="mt-3 text-[11px] leading-relaxed text-muted">
+        {t("wxData")}{L?.imd && <> · <a href={L.imd} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-2 hover:underline">IMD ({t("official")}) ↗</a></>}
+      </p>
     </section>
   );
+}
+
+/** Where each value can be checked: precise, coordinate-based pages. */
+function sourceLinks(w: Weather) {
+  const la = w.lat.toFixed(3), lo = w.lon.toFixed(3);
+  const india = w.lat > 6 && w.lat < 37.5 && w.lon > 68 && w.lon < 97.5;
+  return {
+    point: `https://www.windy.com/${la}/${lo}?${la},${lo},10`,
+    humidity: `https://www.windy.com/-Humidity-rh?rh,${la},${lo},10`,
+    wind: `https://www.windy.com/-Wind-wind?wind,${la},${lo},10`,
+    rain: `https://www.windy.com/-Rain-thunder-rain?rain,${la},${lo},10`,
+    uv: `https://www.windy.com/-UV-index-uvindex?uvindex,${la},${lo},10`,
+    aqi: `https://aqicn.org/map/world/#@g/${la}/${lo}/10z`,
+    sun: `https://www.timeanddate.com/sun/@${la},${lo}`,
+    imd: india ? "https://mausam.imd.gov.in/" : null,
+  };
 }

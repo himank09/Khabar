@@ -1,7 +1,8 @@
 /** One calm palette for every section: the section changes the label and glyph, never the colour. */
 export interface CatTheme { a: string; b: string; ink: string; glyph: string; label: string }
 
-const MONO = { a: "#e0a458", b: "#f0c58a", ink: "#ecb877" };
+// Colours come from the active palette (CSS variables), so every theme option recolours sections too.
+const MONO = { a: "var(--c-a)", b: "var(--c-b)", ink: "var(--c-ink)" };
 
 export const CAT: Record<string, CatTheme> = {
   India: { ...MONO, glyph: "◉", label: "India now" },
@@ -21,9 +22,8 @@ export function theme(cat?: string | null): CatTheme {
 }
 
 /** CSS custom properties for a category, to drop into style={...}. */
-export function themeVars(cat?: string | null): React.CSSProperties {
-  const t = theme(cat);
-  return { "--c-a": t.a, "--c-b": t.b, "--c-ink": t.ink } as React.CSSProperties;
+export function themeVars(_cat?: string | null): React.CSSProperties {
+  return {};
 }
 
 export const RAIL_ORDER = ["India", "World", "Business", "Politics", "Tech", "Sports", "Entertainment", "Science", "Health"];

@@ -54,11 +54,11 @@ export function StoryCard({ s, variant = "row", pos, tab, onHide }: { s: S; vari
   const menuBtn = onHide && (
     <div className="relative">
       <button aria-label={t("storyOptions")} aria-expanded={menu} onClick={(e) => { e.preventDefault(); setMenu((m) => !m); }}
-        className="state grid h-9 w-9 place-items-center rounded-full bg-[#0c0b0a]/70 text-fg/80 transition hover:text-fg">
+        className="state grid h-9 w-9 place-items-center rounded-full bg-[var(--bg)]/70 text-fg/80 transition hover:text-fg">
         <svg viewBox="0 0 20 20" className="h-4 w-4 fill-current" aria-hidden><circle cx="4" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="16" cy="10" r="1.6" /></svg>
       </button>
       {menu && (
-        <div className="rise absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-2xl bg-[#24201a] text-sm shadow-2xl" onMouseLeave={() => setMenu(false)}>
+        <div className="rise absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-2xl bg-[var(--s3)] text-sm shadow-2xl" onMouseLeave={() => setMenu(false)}>
           <button className="state block w-full px-3.5 py-2.5 text-left" onClick={() => hide("less")}>{t("showLess")} {t(`tab.${s.category}`)}</button>
           {s.sources[0] && <button className="state block w-full px-3.5 py-2.5 text-left" onClick={() => hide("mute")}>{t("mute")} {s.sources[0].name}</button>}
           <button className="state block w-full px-3.5 py-2.5 text-left" onClick={() => hide("hide")}>{t("hideStory")}</button>

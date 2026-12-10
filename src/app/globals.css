@@ -18,6 +18,7 @@
   --s1: #15130f;
   --s2: #1c1914;
   --s3: #24201a;
+  --on-accent: #0c0b0a;
   --ease-std: cubic-bezier(.2, 0, 0, 1);
   --ease-emph: cubic-bezier(.05, .7, .1, 1);
   --ease-spring: cubic-bezier(.34, 1.36, .64, 1);
@@ -37,7 +38,7 @@ html.a11y-dyslexia body, html.a11y-dyslexia .display, html.a11y-dyslexia .kw, ht
 html.a11y-spacing p, html.a11y-spacing li { line-height: 2 !important; letter-spacing: .02em; }
 html.a11y-motion *, html.a11y-motion *::before, html.a11y-motion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
-.skip-link { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--accent); color: #0c0b0a; padding: 10px 16px; border-radius: 9999px; font-weight: 600; transition: top .2s; }
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--accent); color: var(--on-accent); padding: 10px 16px; border-radius: 9999px; font-weight: 600; transition: top .2s; }
 .skip-link:focus { top: 12px; }
 .sr-only-focusable:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
@@ -60,6 +61,53 @@ html.a11y-motion *, html.a11y-motion *::before, html.a11y-motion *::after { anim
 }
 
 html { background: var(--bg); }
+
+/* ---------- Palette options, chosen with ?theme=1|2|3 (saved), ?theme=0 resets ---------- */
+/* 1. Midnight Indigo: navy-indigo tonal surfaces, ivory text, electric blue with a cyan highlight */
+html.theme-1 {
+  --bg: #0b1020; --bg-2: #0e1428; --s1: #121933; --s2: #18203f; --s3: #20294d; --card-solid: #141b36;
+  --fg: #f3f1ec; --muted: #a6adc8; --line: rgba(160, 180, 255, .13); --card: rgba(160, 180, 255, .05);
+  --accent: #6b97ff; --accent-soft: rgba(107, 151, 255, .15); --c-a: #6b97ff; --c-b: #67e8f9; --c-ink: #8fb2ff; --on-accent: #070b18;
+  --hair: linear-gradient(90deg, rgba(107,151,255,.0), rgba(107,151,255,.55), rgba(103,232,249,.45), rgba(107,151,255,0));
+}
+html.theme-1 .liquid { background: radial-gradient(80% 55% at 10% -10%, rgba(91,140,255,.16), transparent 60%), radial-gradient(60% 45% at 100% 0%, rgba(103,232,249,.07), transparent 60%), var(--bg); }
+
+/* 2. Newsprint Light: warm paper, ink-black text, one deep red */
+html.theme-2 {
+  color-scheme: light;
+  --bg: #f6f1e7; --bg-2: #efe8da; --s1: #fbf8f1; --s2: #efe7d7; --s3: #e5dbc7; --card-solid: #fffdf8;
+  --fg: #17130e; --muted: #5d564b; --line: rgba(23, 19, 14, .13); --card: rgba(23, 19, 14, .035);
+  --accent: #c8102e; --accent-soft: rgba(200, 16, 46, .08); --c-a: #c8102e; --c-b: #8f0b21; --c-ink: #b30e29; --on-accent: #fff;
+  --hair: linear-gradient(90deg, rgba(23,19,14,0), rgba(23,19,14,.35), rgba(23,19,14,0));
+}
+html.theme-2 .liquid { background: var(--bg); }
+html.theme-2 .surface-1, html.theme-2 .surface-2, html.theme-2 .glass { box-shadow: 0 1px 0 rgba(23,19,14,.06), 0 8px 24px -16px rgba(23,19,14,.25); border-color: var(--line); }
+html.theme-2 .bg-white\/5, html.theme-2 .hover\:bg-white\/5:hover { background-color: rgba(23,19,14,.05); }
+html.theme-2 .bg-white\/10 { background-color: rgba(23,19,14,.1); }
+html.theme-2 .border-white\/10, html.theme-2 .border-white\/15 { border-color: rgba(23,19,14,.14); }
+html.theme-2 header { box-shadow: 0 1px 0 var(--line); }
+html.theme-2 .display { letter-spacing: -.01em; }
+
+/* 3. Aurora Dark: near-black, white text, teal accent, a slow aurora in the hero only */
+html.theme-3 {
+  --bg: #0a0a0c; --bg-2: #0e0e11; --s1: #121216; --s2: #18181d; --s3: #212128; --card-solid: #131317;
+  --fg: #f5f5f7; --muted: #a1a1aa; --line: rgba(255, 255, 255, .09); --card: rgba(255, 255, 255, .04);
+  --accent: #2dd4bf; --accent-soft: rgba(45, 212, 191, .13); --c-a: #2dd4bf; --c-b: #a78bfa; --c-ink: #5eead4; --on-accent: #03201c;
+  --hair: linear-gradient(90deg, rgba(45,212,191,0), rgba(45,212,191,.5), rgba(139,92,246,.5), rgba(139,92,246,0));
+}
+html.theme-3 .liquid { background: radial-gradient(70% 45% at 20% -10%, rgba(45,212,191,.08), transparent 60%), radial-gradient(60% 40% at 90% 0%, rgba(139,92,246,.08), transparent 60%), var(--bg); }
+html.theme-3 [aria-roledescription="carousel"] { isolation: isolate; }
+html.theme-3 [aria-roledescription="carousel"]::after {
+  content: ""; position: absolute; inset: -30%; z-index: -1; pointer-events: none; opacity: .55;
+  background: conic-gradient(from 0deg at 60% 50%, rgba(45,212,191,.35), rgba(139,92,246,.3), rgba(45,212,191,.05), rgba(139,92,246,.25), rgba(45,212,191,.35));
+  filter: blur(60px); animation: aurora 26s linear infinite;
+}
+@keyframes aurora { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { html.theme-3 [aria-roledescription="carousel"]::after { animation: none; } }
+
+/* gradient hairline on surfaces in every option */
+html[class*="theme-"] .surface-1, html[class*="theme-"] .surface-2 { position: relative; }
+html[class*="theme-"] .surface-1::after, html[class*="theme-"] .surface-2::after { content: ""; position: absolute; left: 24px; right: 24px; top: 0; height: 1px; background: var(--hair); pointer-events: none; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-stopped { overflow: hidden; }
@@ -71,7 +119,7 @@ body {
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
-::selection { background: var(--accent); color: #0c0b0a; }
+::selection { background: var(--accent); color: var(--on-accent); }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }

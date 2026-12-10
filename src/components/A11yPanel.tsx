@@ -8,7 +8,7 @@ const DEFAULTS: A11y = { fs: 1, contrast: false, dyslexia: false, motion: false,
 const KEY = "kh_a11y";
 
 /** Runs in <head> before paint: applies saved settings so the page never flashes the defaults. */
-export const A11Y_BOOT = `try{var a=JSON.parse(localStorage.getItem("${KEY}")||"{}"),h=document.documentElement;if(a.fs)h.style.setProperty("--fs",a.fs);["contrast","dyslexia","motion","spacing","simple","voice"].forEach(function(k){if(a[k])h.classList.add("a11y-"+k)})}catch(e){}`;
+export const A11Y_BOOT = `try{var a=JSON.parse(localStorage.getItem("${KEY}")||"{}"),h=document.documentElement;if(a.fs)h.style.setProperty("--fs",a.fs);["contrast","dyslexia","motion","spacing","simple","voice"].forEach(function(k){if(a[k])h.classList.add("a11y-"+k)});var q=new URLSearchParams(location.search).get("theme");if(q!==null){if(/^[1-3]$/.test(q))localStorage.setItem("kh_theme",q);else localStorage.removeItem("kh_theme")}var th=localStorage.getItem("kh_theme");if(th)h.classList.add("theme-"+th)}catch(e){}`;
 
 export function readA11y(): A11y {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return DEFAULTS; }
@@ -43,7 +43,7 @@ function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boole
       className="state flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left text-sm">
       <span>{label}</span>
       <span aria-hidden className={`relative h-6 w-10 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-white/15"}`}>
-        <span className={`absolute top-1 h-4 w-4 rounded-full bg-[#0c0b0a] transition-all ${on ? "left-5" : "left-1"}`} />
+        <span className={`absolute top-1 h-4 w-4 rounded-full bg-[var(--bg)] transition-all ${on ? "left-5" : "left-1"}`} />
       </span>
     </button>
   );
@@ -81,7 +81,7 @@ export function A11yPanel() {
     <div className="fixed bottom-4 end-4 z-50 print:hidden">
       {open && (
         <div ref={panel} id="a11y-panel" role="dialog" aria-modal="false" aria-labelledby="a11y-h"
-          data-lenis-prevent className="rise mb-3 max-h-[75vh] w-[min(92vw,340px)] overflow-y-auto rounded-[28px] bg-[#24201a] p-3 shadow-[0_24px_60px_-20px_rgba(0,0,0,.9)]">
+          data-lenis-prevent className="rise mb-3 max-h-[75vh] w-[min(92vw,340px)] overflow-y-auto rounded-[28px] bg-[var(--s3)] p-3 shadow-[0_24px_60px_-20px_rgba(0,0,0,.9)]">
           <div className="flex items-center justify-between px-3 pb-2 pt-1">
             <h2 id="a11y-h" className="display text-xl">{t("accessibility")}</h2>
             <button type="button" onClick={() => set(DEFAULTS)} className="text-xs text-muted underline-offset-2 hover:text-fg hover:underline">{t("reset")}</button>
@@ -113,7 +113,7 @@ export function A11yPanel() {
       )}
       <button ref={btn} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="a11y-panel"
         aria-label={`${t("accessibility")} · ${t("language")}`}
-        className="morph state ms-auto flex h-14 w-14 items-center justify-center bg-accent text-[#0c0b0a] shadow-[0_10px_30px_-8px_rgba(0,0,0,.8)] [--r:18px]">
+        className="morph state ms-auto flex h-14 w-14 items-center justify-center bg-accent text-[var(--on-accent)] shadow-[0_10px_30px_-8px_rgba(0,0,0,.8)] [--r:18px]">
         <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden fill="currentColor">
           <circle cx="12" cy="4.2" r="2.2" />
           <path d="M4 8.2c2.6.8 5.3 1.2 8 1.2s5.4-.4 8-1.2l.5 1.9c-2 .6-4.1 1-6.2 1.2v3.4l2.2 7.1-1.9.6L12.5 16h-1l-2.1 6.4-1.9-.6 2.2-7.1v-3.4c-2.1-.2-4.2-.6-6.2-1.2z" />

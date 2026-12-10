@@ -187,13 +187,13 @@ export function VoiceMode() {
     <div className="fixed bottom-4 start-4 z-50 flex max-w-[min(70vw,420px)] items-end gap-2 print:hidden">
       {canListen && (
         <button type="button" onClick={listen} aria-label={t("speakCommand")} aria-pressed={listening}
-          className={`morph state grid h-14 w-14 shrink-0 place-items-center [--r:18px] ${listening ? "bg-accent text-[#0c0b0a]" : "bg-[#24201a] text-accent"}`}>
+          className={`morph state grid h-14 w-14 shrink-0 place-items-center [--r:18px] ${listening ? "bg-accent text-[var(--on-accent)]" : "bg-[var(--s3)] text-accent"}`}>
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
           </svg>
         </button>
       )}
-      <div className="rise min-w-0 rounded-[20px] bg-[#24201a] px-4 py-2.5 text-sm shadow-[0_12px_30px_-12px_rgba(0,0,0,.9)]" aria-hidden>
+      <div className="rise min-w-0 rounded-[20px] bg-[var(--s3)] px-4 py-2.5 text-sm shadow-[0_12px_30px_-12px_rgba(0,0,0,.9)]" aria-hidden>
         <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">{t("voiceMode")} · Alt+V</p>
         {heard && <p className="mt-1 line-clamp-2 text-fg/70"><span className="text-muted">{t("heard")}:</span> {heard}</p>}
         {said && <p className="mt-0.5 line-clamp-3 text-fg"><span className="text-muted">{t("speaking")}:</span> {said}</p>}

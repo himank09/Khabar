@@ -27,7 +27,7 @@ export function Rail({ category, stories }: { category: string; stories: S[] }) 
         <h2 id={id} className="display text-[30px] leading-none md:text-[34px]">
           <span aria-hidden className="mr-2 text-accent">{th.glyph}</span>{t(`tab.${category}`)}
         </h2>
-        <Link href={`/?tab=${encodeURIComponent(category)}`} className="morph state bg-[#1c1914] px-4 py-2 text-sm text-fg/80">{t("seeAll")} →</Link>
+        <Link href={`/?tab=${encodeURIComponent(category)}`} className="morph state bg-[var(--s2)] px-4 py-2 text-sm text-fg/80">{t("seeAll")} →</Link>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <article data-story data-speak={say(lead)} className="glow-card group overflow-hidden rounded-[28px] md:col-span-2 xl:row-span-2" style={trustEdge(lead)}>

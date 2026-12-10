@@ -31,7 +31,7 @@ const KIND_LABEL: Record<string, string> = { rss: "Outlet", gnews: "Outlet", x: 
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-[28px] bg-[#15130f] p-5">
+    <section className="rounded-[28px] bg-[var(--s1)] p-5">
       <h2 className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">{title}</h2>
       {children}
     </section>
@@ -65,11 +65,11 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
 
       {/* header: headline and a big trust gauge beside the picture (shown whole, in a fixed 16:9 frame) */}
       <section className="mx-auto max-w-[1280px] px-4 pt-4">
-        <Link href="/" className="state morph mb-5 inline-flex w-fit items-center gap-1.5 bg-[#1c1914] px-4 py-2 text-sm text-fg/85"><span aria-hidden>←</span> {t("allStories")}</Link>
+        <Link href="/" className="state morph mb-5 inline-flex w-fit items-center gap-1.5 bg-[var(--s2)] px-4 py-2 text-sm text-fg/85"><span aria-hidden>←</span> {t("allStories")}</Link>
         <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
           <div className="order-2 min-w-0 lg:order-1">
             <div className="rise flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded-full bg-[#1c1914] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-accent">{t(`tab.${c.category}`)}</span>
+              <span className="rounded-full bg-[var(--s2)] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-accent">{t(`tab.${c.category}`)}</span>
               {c.location && <span className="text-fg/70">{c.location}</span>}
               <span className="text-fg/60" suppressHydrationWarning>· {t("updated")} {timeAgo(c.last_updated)}</span>
             </div>
@@ -80,7 +80,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
               {shown !== c.headline && <p>{t("plainHeadline")}: <span className="text-fg/85">{c.headline}</span></p>}
               {c.original_headline && c.original_headline !== c.headline && <p>{t("originalHeadline")}: <span className="italic">“{c.original_headline}”</span></p>}
             </div>
-            <a href="#why" className="rise state mt-6 flex w-fit items-center gap-4 rounded-[28px] bg-[#1c1914] py-3 pl-3 pr-6" style={{ ["--tc" as string]: TRUST_HEX[verification(c).level], animationDelay: ".18s" }}>
+            <a href="#why" className="rise state mt-6 flex w-fit items-center gap-4 rounded-[28px] bg-[var(--s2)] py-3 pl-3 pr-6" style={{ ["--tc" as string]: TRUST_HEX[verification(c).level], animationDelay: ".18s" }}>
               <TrustBadge c={c} size="lg" />
               <span className="max-w-[18rem] text-sm leading-snug text-fg/80">{trustLine} <span className="text-accent">{t("whyRating")} ↓</span></span>
             </a>
@@ -106,7 +106,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
               <span aria-hidden className="absolute bottom-2 left-[5px] top-2 w-px" style={{ background: "linear-gradient(var(--accent), transparent)" }} />
               {items.map((i) => (
                 <li key={i.id} className="reveal relative">
-                  <span aria-hidden className={`absolute -left-[23px] top-5 h-3 w-3 rounded-full ring-4 ring-[#0c0b0a] ${i.source_kind === "x" ? "bg-white" : i.source_kind === "rss" || i.source_kind === "gnews" ? "bg-accent" : "bg-fg/40"}`} />
+                  <span aria-hidden className={`absolute -left-[23px] top-5 h-3 w-3 rounded-full ring-4 ring-[var(--bg)] ${i.source_kind === "x" ? "bg-white" : i.source_kind === "rss" || i.source_kind === "gnews" ? "bg-accent" : "bg-fg/40"}`} />
                   <OutLink href={i.url} clusterId={c.id} source={i.source_name} kind={i.source_kind}
                     className="glow-card group block rounded-[20px] p-4">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -135,7 +135,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
             </div>
             {lead && (
               <OutLink href={lead.url} clusterId={c.id} source={lead.source_name} kind={lead.source_kind}
-                className="mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-[#0c0b0a] transition hover:scale-[1.02]"
+                className="mt-4 flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-[var(--on-accent)] transition hover:scale-[1.02]"
                 style={{ background: "var(--accent)" }}>
                 {t("readAt")} {lead.source_name} <span aria-hidden>↗</span>
               </OutLink>
