@@ -104,6 +104,7 @@ The language button opens a searchable list: type a name in English or in its ow
 - Your choice is saved in a cookie (for server rendering) and in localStorage.
 
 <p>
+<img src="docs/screenshots/language-picker.png" alt="Searchable language picker" width="49%" />
 <img src="docs/screenshots/hindi-home.png" alt="Khabar home page in Hindi" width="49%" />
 <img src="docs/screenshots/hindi-story.png" alt="A story translated into Hindi" width="49%" />
 </p>
@@ -140,6 +141,7 @@ News should work for everyone, so accessibility is built in from the start, not 
 The settings are saved in your browser and applied before the first paint, so the page never flashes back to the defaults. I check the live home, story and Ask pages with axe-core against WCAG 2.1 AA, and colour contrast passes on all three.
 
 <p>
+<img src="docs/screenshots/voice-mode.png" alt="Voice mode speaking the focused story, with its caption box" width="49%" />
 <img src="docs/screenshots/a11y-panel.png" alt="The accessibility panel with language, text size and reading options" width="49%" />
 <img src="docs/screenshots/mobile-a11y.png" alt="Accessibility panel on a phone" width="24%" />
 <img src="docs/screenshots/mobile-home.png" alt="Khabar on a phone" width="24%" />

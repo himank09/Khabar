@@ -10,7 +10,7 @@ import { StoryBody } from "@/components/StoryBody";
 import { StoryCard } from "@/components/StoryCard";
 import { displayHeadline } from "@/components/Headline";
 import { StoryHeadline, TimelineTitle, TranslationSeed } from "@/components/Translated";
-import { cachedCardTranslations } from "@/lib/translate";
+import { cachedCardTranslations, translateTexts } from "@/lib/translate";
 import { verification } from "@/lib/verify";
 import { serverT } from "@/lib/i18n-server";
 import { Visual } from "@/components/Visual";
@@ -52,6 +52,8 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   const community = items.filter((i) => ["reddit", "hn", "bluesky"].includes(i.source_kind));
   const lead = outlets[0] ?? items[0];
   const { t, lang } = await serverT();
+  const trustLine0 = c.trust?.headline ?? verification(c).detail;
+  const [trustLine] = await translateTexts([trustLine0], lang.code, `trusth:${trustLine0}`, 30 * 24 * 3600e3, { wait: false }).catch(() => [trustLine0]);
   const seed = lang.code === "en" ? {} : await cachedCardTranslations([c.id, ...related.map((r) => r.id)], lang.code).catch(() => ({}));
   const shown = displayHeadline(c);
 
@@ -80,7 +82,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
             </div>
             <a href="#why" className="rise state mt-6 flex w-fit items-center gap-4 rounded-[28px] bg-[#1c1914] py-3 pl-3 pr-6" style={{ ["--tc" as string]: TRUST_HEX[verification(c).level], animationDelay: ".18s" }}>
               <TrustBadge c={c} size="lg" />
-              <span className="max-w-[18rem] text-sm leading-snug text-fg/80">{c.trust?.headline ?? verification(c).detail} <span className="text-accent">{t("whyRating")} ↓</span></span>
+              <span className="max-w-[18rem] text-sm leading-snug text-fg/80">{trustLine} <span className="text-accent">{t("whyRating")} ↓</span></span>
             </a>
           </div>
           <Visual src={c.image} id={c.id} category={c.category} word={c.emphasis} alt={c.headline} vt={`story-img-${c.id}`} eager
