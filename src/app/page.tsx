@@ -10,7 +10,9 @@ import { StoryCard } from "@/components/StoryCard";
 import { Hero } from "@/components/Hero";
 import { Rail } from "@/components/Rail";
 import { ThemeSync } from "@/components/ThemeSync";
-import { Scores, TodayBand, TodaySkeleton } from "@/components/TodayBand";
+import { Scores, TodayBand, TodayMini, TodaySkeleton } from "@/components/TodayBand";
+import { TranslationSeed } from "@/components/Translated";
+import { cachedCardTranslations } from "@/lib/translate";
 import { getFeed, lastIngest, type StoryCard as S } from "@/lib/queries";
 import { geoFromHeaders, IN_STATES } from "@/lib/geo";
 import { isStale, runIngest } from "@/lib/ingest";
@@ -30,7 +32,7 @@ async function mostRead(): Promise<S[]> {
 
 function SideBox({ title, children, dot }: { title: string; children: React.ReactNode; dot?: string }) {
   return (
-    <section className="glass rounded-3xl p-5">
+    <section className="rounded-[24px] bg-[#15130f] p-5">
       <h2 className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-muted">
         {dot && <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${dot}`} />}{title}
       </h2>
@@ -85,9 +87,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     stories = stories.filter((s) => !hero.some((h) => h.id === s.id));
   }
   const { t, lang } = await serverT();
+  // Translations already made for these stories are rendered straight into the page (no flash of English).
+  const onPage = [...hero, ...rails.flatMap((r) => r.list.slice(0, 5)), ...stories, ...developing, ...popular].map((s) => s.id);
+  const seed = lang.code === "en" ? {} : await cachedCardTranslations([...new Set(onPage)], lang.code).catch(() => ({}));
   const briefing = isFront ? [...hero, ...rails.map((r) => r.list[0])].filter(Boolean).slice(0, 8).map((s, k) => `${k + 1}. ${s.headline}. ${s.summary?.tldr ?? ""}`) : [];
 
   return (
+    <TranslationSeed lang={lang.code} data={seed}>
     <div className="mx-auto grid max-w-[1440px] gap-6 px-4 pb-28 pt-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
       <aside className="lg:sticky lg:top-[84px] lg:max-h-[calc(100dvh-100px)] lg:self-start lg:overflow-y-auto">
         <SectionNav active={q ? "" : tab} />
@@ -114,10 +120,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
         </>
       )}
 
+      {!isFront && (
+        <Suspense fallback={<div className="skeleton h-14 rounded-[24px]" />}>
+          <TodayMini label={t("todayAndWeather")} />
+        </Suspense>
+      )}
+
       {!isFront && !q && (
-        <section className="rise glass relative overflow-hidden rounded-[28px] p-7 md:p-10">
+        <section className="rise relative overflow-hidden rounded-[32px] bg-[#15130f] p-7 md:p-10">
           <p className="font-mono text-[10px] uppercase tracking-[.25em] text-muted">{t("sections")}</p>
-          <h1 className="display mt-2 text-5xl md:text-7xl">
+          <h1 className="display mt-2 text-[clamp(40px,6vw,80px)] leading-[1.02]">
             {tab === "Near you" && (geo.city || state) ? <>{t("tab.Near you")} · <em className="kw">{geo.city || state}</em></> : <em className="kw">{t(`tab.${tab}`)}</em>}
           </h1>
           <p className="mt-3 max-w-xl text-fg/70">{stories.length} {t("stories")}</p>
@@ -158,14 +170,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               <div className="divide-y divide-line">{popular.map((s, i) => <StoryCard key={s.id} s={s} variant="compact" pos={i} tab="popular" />)}</div>
             </SideBox>
           )}
-          <section className="glass rounded-3xl p-5 text-xs leading-relaxed text-muted">
+          <section className="rounded-[24px] bg-[#15130f] p-5 text-xs leading-relaxed text-muted">
             <h2 className="display text-xl text-fg">{t("howWorks")}</h2>
-            <p className="mt-2">Every 10 minutes I check 17 newsroom feeds, Google News (hundreds of outlets), 14 X accounts, Hacker News and Bluesky. Reports about the same event become one story, summarised by AI. The verification meter counts independent outlets, and every claim links to its source.</p>
+            <p className="mt-2">{t("howWorksBody")}</p>
             <Link href="/ask" className="mt-3 inline-block font-semibold text-accent hover:underline">{t("askTheNews")} →</Link>
           </section>
         </aside>
       </div>
     </main>
     </div>
+    </TranslationSeed>
   );
 }

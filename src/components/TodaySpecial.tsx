@@ -7,26 +7,49 @@ type Kind = "events" | "births" | "holidays";
 
 function Pic({ item, className = "" }: { item: OtdItem; className?: string }) {
   const [bad, setBad] = useState(false);
+  const [contain, setContain] = useState(false);
   const alt = item.title ? `${item.title}` : item.text.slice(0, 80);
   if (!item.image || bad) {
     return (
-      <div className={`grid place-items-center bg-[#171512] ${className}`} role="img" aria-label={alt}>
+      <div className={`grid place-items-center bg-[#1c1914] ${className}`} role="img" aria-label={alt}>
         <span className="display text-5xl italic text-accent/80">{item.year ?? "✦"}</span>
       </div>
     );
   }
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={item.image} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-      onError={() => setBad(true)} onLoad={(e) => e.currentTarget.naturalWidth < 60 && setBad(true)}
-      className={`object-cover ${className}`} />
+    <div className={`relative overflow-hidden bg-[#1c1914] ${className}`}>
+      {contain && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={item.image} alt="" aria-hidden referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl brightness-50" />
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={item.image} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+        onError={() => setBad(true)}
+        onLoad={(e) => {
+          const i = e.currentTarget, f = i.parentElement!;
+          if (i.naturalWidth < 60) return setBad(true);
+          const r = i.naturalWidth / i.naturalHeight / (f.clientWidth / Math.max(1, f.clientHeight));
+          if (r < 0.7 || r > 1.8) setContain(true);
+        }}
+        className={`absolute inset-0 h-full w-full ${contain ? "object-contain" : "object-cover object-[50%_25%]"}`} />
+    </div>
+  );
+}
+
+/** The day in one sentence, big, at the top of the home page. */
+export function TodayLine({ line, weekday, dateLabel }: { line: string | null; weekday: string; dateLabel: string }) {
+  const t = useT();
+  return (
+    <div className="rise">
+      <p className="font-mono text-[11px] uppercase tracking-[.25em] text-muted">{weekday} · {dateLabel}</p>
+      <h1 id="today-h" className="display mt-2 text-[clamp(34px,5vw,64px)] leading-[1.02]">{t("today")} <em className="kw">{t("inOneLine")}</em></h1>
+      <p className="mt-3 max-w-4xl text-lg leading-relaxed text-fg/85 md:text-[22px] md:leading-[1.5]">{line || t("todayFallback")}</p>
+    </div>
   );
 }
 
 /** "What's special today": events, births and observances for this date, with pictures, from Wikipedia. */
-export function TodaySpecial({ line, weekday, dateLabel, events, births, holidays }: {
-  line: string | null; weekday: string; dateLabel: string; events: OtdItem[]; births: OtdItem[]; holidays: OtdItem[];
-}) {
+export function TodaySpecial({ events, births, holidays }: { events: OtdItem[]; births: OtdItem[]; holidays: OtdItem[] }) {
   const t = useT();
   const tabs = ([["events", events], ["births", births], ["holidays", holidays]] as [Kind, OtdItem[]][]).filter(([, l]) => l.length);
   const [kind, setKind] = useState<Kind>(tabs[0]?.[0] ?? "events");
@@ -53,54 +76,50 @@ export function TodaySpecial({ line, weekday, dateLabel, events, births, holiday
   const label: Record<Kind, string> = { events: t("events"), births: t("births"), holidays: t("observances") };
 
   return (
-    <section aria-labelledby="today-h" className="glass relative overflow-hidden rounded-3xl p-5 md:p-8">
-      <p className="font-mono text-[11px] uppercase tracking-[.25em] text-muted">{weekday} · {dateLabel}</p>
-      <h1 id="today-h" className="display mt-3 text-4xl leading-[1.05] md:text-6xl">{t("today")} <em className="kw">{t("inOneLine")}</em></h1>
-      <p className="mt-4 max-w-3xl text-lg leading-relaxed text-fg/85 md:text-xl">{line || t("todayFallback")}</p>
-
-      {tabs.length > 0 && (
+    <section aria-labelledby="special-h" className="flex flex-col rounded-[28px] bg-[#15130f] p-5 md:p-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="special-h" className="display mr-auto text-[28px] leading-none">{t("special").split(" ").slice(0, -1).join(" ")} <em className="kw">{t("special").split(" ").slice(-1)}</em></h2>
+        <button type="button" onClick={() => setSeed(Math.floor(Math.random() * 1e6) + 1)}
+          className="morph state inline-flex h-10 items-center gap-1.5 bg-[#24201a] px-4 text-sm text-fg/90">
+          <span aria-hidden>⤨</span>{t("surprise")}
+        </button>
+      </div>
+      {tabs.length > 0 ? (
         <>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <h2 className="display mr-auto text-2xl md:text-3xl">{t("special").split(" ").slice(0, -1).join(" ")} <em className="kw">{t("special").split(" ").slice(-1)}</em></h2>
-            <div role="tablist" aria-label={t("onThisDay")} className="flex rounded-full border border-line p-1">
-              {tabs.map(([k]) => (
-                <button key={k} role="tab" type="button" aria-selected={kind === k} id={`otd-tab-${k}`} aria-controls="otd-panel"
-                  onClick={() => { setKind(k); setSeed(0); }}
-                  className={`rounded-full px-3.5 py-1.5 text-sm transition ${kind === k ? "bg-accent text-[#0c0b0a] font-semibold" : "text-muted hover:text-fg"}`}>
-                  {label[k]}
-                </button>
-              ))}
-            </div>
-            <button type="button" onClick={() => setSeed(Math.floor(Math.random() * 1e6) + 1)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm text-fg/85 transition hover:border-accent/60">
-              <span aria-hidden>⤨</span>{t("surprise")}
-            </button>
-          </div>
-
-          <div id="otd-panel" role="tabpanel" aria-labelledby={`otd-tab-${kind}`}>
-          <ul aria-live="polite" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {shown.map((it) => (
-              <li key={`${kind}${it.text}`} className="wx-swap">
-                <button type="button" onClick={() => setOpen(it)}
-                  className="group flex h-full w-full gap-3 rounded-2xl border border-line bg-white/[.03] p-2.5 text-left transition hover:border-accent/50 hover:bg-white/[.06]">
-                  <Pic item={it} className="h-24 w-24 shrink-0 rounded-xl" />
-                  <span className="flex min-w-0 flex-col">
-                    {it.year != null && <span className="w-fit rounded-full border border-accent/40 px-2 py-0.5 font-mono text-[11px] text-accent">{it.year}</span>}
-                    <span className="mt-1.5 line-clamp-3 text-sm leading-snug text-fg/90 group-hover:text-fg">{it.text}</span>
-                  </span>
-                </button>
-              </li>
+          {/* M3 segmented button */}
+          <div role="tablist" aria-label={t("onThisDay")} className="mt-4 grid grid-flow-col overflow-hidden rounded-full border border-line">
+            {tabs.map(([k], i) => (
+              <button key={k} role="tab" type="button" aria-selected={kind === k} id={`otd-tab-${k}`} aria-controls="otd-panel"
+                onClick={() => { setKind(k); setSeed(0); }}
+                className={`state flex h-10 items-center justify-center gap-1.5 px-3 text-sm transition-colors ${i ? "border-l border-line" : ""} ${kind === k ? "bg-accent/20 font-semibold text-fg" : "text-muted"}`}>
+                {kind === k && <span aria-hidden className="text-accent">✓</span>}{label[k]}
+              </button>
             ))}
-          </ul>
+          </div>
+          <div id="otd-panel" role="tabpanel" aria-labelledby={`otd-tab-${kind}`} className="mt-4 flex-1">
+            <ul aria-live="polite" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
+              {shown.map((it, n) => (
+                <li key={`${kind}${seed}${it.text}`} className="wx-swap" style={{ animationDelay: `${n * 40}ms` }}>
+                  <button type="button" onClick={() => setOpen(it)}
+                    className="group state flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-[#1c1914] text-left transition-transform duration-300 hover:-translate-y-1">
+                    <Pic item={it} className="aspect-[3/2] w-full" />
+                    <span className="flex min-w-0 flex-col p-3">
+                      {it.year != null && <span className="w-fit rounded-full bg-accent/15 px-2 py-0.5 font-mono text-[11px] text-accent">{it.year}</span>}
+                      <span className="mt-1.5 line-clamp-3 text-[13.5px] leading-snug text-fg/90">{it.text}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         </>
-      )}
+      ) : <p className="mt-4 text-sm text-muted">{t("loading")}</p>}
 
       <dialog ref={dlg} onClose={() => setOpen(null)} onClick={(e) => e.target === dlg.current && setOpen(null)}
-        aria-labelledby="otd-dlg-h" className="m-auto w-[min(92vw,560px)] overflow-hidden rounded-3xl border border-line bg-[#14120f] p-0 text-fg backdrop:bg-black/70">
+        aria-labelledby="otd-dlg-h" data-lenis-prevent className="m-auto max-h-[88vh] w-[min(92vw,560px)] overflow-y-auto rounded-[28px] bg-[#1c1914] p-0 text-fg backdrop:bg-black/70">
         {open && (
           <div>
-            <Pic item={open} className="h-56 w-full" />
+            <Pic item={open} className="aspect-[16/9] w-full" />
             <div className="p-5">
               {open.year != null && <span className="rounded-full border border-accent/40 px-2 py-0.5 font-mono text-xs text-accent">{open.year}</span>}
               <h3 id="otd-dlg-h" className="display mt-2 text-2xl leading-tight">{open.title ?? open.text}</h3>
@@ -108,7 +127,7 @@ export function TodaySpecial({ line, weekday, dateLabel, events, births, holiday
               {open.extract && open.extract !== open.text && <p className="mt-3 text-sm leading-relaxed text-muted">{open.extract}</p>}
               <div className="mt-5 flex items-center justify-between gap-3">
                 {open.url ? <a href={open.url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-accent hover:underline">{t("readOnWiki")} ↗</a> : <span />}
-                <button type="button" autoFocus onClick={() => setOpen(null)} className="rounded-full border border-line px-4 py-1.5 text-sm hover:border-accent/60">{t("close")}</button>
+                <button type="button" autoFocus onClick={() => setOpen(null)} className="morph state bg-accent px-5 py-2 text-sm font-semibold text-[#0c0b0a]">{t("close")}</button>
               </div>
             </div>
           </div>

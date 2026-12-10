@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { getMarkets, getScores, getToday, getTodayLine, getWeather, type Quote } from "@/lib/today";
 import { ScoresRail } from "./ScoresRail";
 import { translateTexts } from "@/lib/translate";
 import type { OtdItem } from "@/lib/today";
-import { WeatherCard } from "./WeatherCard";
-import { TodaySpecial } from "./TodaySpecial";
+import { WeatherCard, WeatherIcon as WeatherIconServer } from "./WeatherCard";
+import { TodayLine, TodaySpecial } from "./TodaySpecial";
 
 /* ------------------------------------------------------------ small pieces */
 
@@ -41,7 +42,7 @@ export function Ticker({ quotes }: { quotes: Quote[] }) {
     );
   });
   return (
-    <div className="marquee glass overflow-hidden rounded-full py-2" role="region" aria-label="Markets">
+    <div className="marquee overflow-hidden rounded-full bg-[#15130f] py-2.5" role="region" aria-label="Markets">
       <div className="marquee-track">{row}{row.map((r) => <span key={`${r.key}-2`} className="contents">{r}</span>)}</div>
     </div>
   );
@@ -68,12 +69,14 @@ export async function TodayBand({ lang = "en" }: { lang?: string }) {
     today.events = map(today.events); today.births = map(today.births); today.holidays = map(today.holidays);
   }
   return (
-    <div className="rise space-y-5">
-      <TodaySpecial line={line} weekday={today?.weekday ?? ""} dateLabel={today?.dateLabel ?? ""}
-        events={today?.events ?? []} births={today?.births ?? []} holidays={today?.holidays ?? []} />
+    <section id="today" aria-labelledby="today-h" className="scroll-mt-24 space-y-6">
+      <TodayLine line={line} weekday={today?.weekday ?? ""} dateLabel={today?.dateLabel ?? ""} />
+      <div className="grid items-stretch gap-5 xl:grid-cols-2">
+        <WeatherCard initial={weather} />
+        <TodaySpecial events={today?.events ?? []} births={today?.births ?? []} holidays={today?.holidays ?? []} />
+      </div>
       <Ticker quotes={quotes} />
-      <WeatherCard initial={weather} />
-    </div>
+    </section>
   );
 }
 
@@ -84,10 +87,20 @@ export async function Scores() {
 
 export function TodaySkeleton() {
   return (
-    <div className="space-y-5">
-      <div className="skeleton h-80 rounded-3xl" />
-      <div className="skeleton h-10 rounded-full" />
-      <div className="skeleton h-96 rounded-3xl" />
+    <div className="space-y-6" aria-hidden>
+      <div className="skeleton h-4 w-48" /><div className="skeleton h-14 w-2/3" /><div className="skeleton h-16 w-full" />
+      <div className="grid gap-5 xl:grid-cols-2"><div className="skeleton h-[640px] rounded-[28px]" /><div className="skeleton h-[640px] rounded-[28px]" /></div>
     </div>
+  );
+}
+
+/** On every other section: a one-line reminder of the weather and the Today section, one tap away. */
+export async function TodayMini({ label }: { label: string }) {
+  const w = await getWeather().catch(() => null);
+  return (
+    <Link href="/#today" className="state rise flex items-center gap-3 rounded-[24px] bg-[#15130f] px-4 py-3 text-sm">
+      {w && <><WeatherIconServer kind={w.kind} isDay={w.isDay} className="h-8 w-8 shrink-0" /><span className="font-mono text-lg tabular-nums">{w.temp}°</span><span className="truncate text-fg/80">{w.place} · {w.label}</span></>}
+      <span className="ml-auto shrink-0 font-medium text-accent">{label} →</span>
+    </Link>
   );
 }
