@@ -1,0 +1,30 @@
+import { ensureSchema, sql } from "./db";
+
+/**
+ * Tiny Postgres-backed cache (kv_cache table). Serves a fresh value if it is younger than ttlMs,
+ * otherwise recomputes. If recomputing fails, the last good value is served instead (stale-if-error).
+ */
+export async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T | null>): Promise<T | null> {
+  await ensureSchema();
+  const [hit] = await sql<{ value: T; updated_at: Date }[]>`select value, updated_at from kv_cache where key = ${key}`;
+  if (hit && Date.now() - new Date(hit.updated_at).getTime() < ttlMs) return hit.value;
+  try {
+    const value = await fn();
+    if (value === null || value === undefined) return hit?.value ?? null;
+    await sql`insert into kv_cache (key, value, updated_at) values (${key}, ${sql.json(value as never)}, now())
+      on conflict (key) do update set value = excluded.value, updated_at = now()`;
+    return value;
+  } catch {
+    return hit?.value ?? null;
+  }
+}
+
+export async function getJson<T>(url: string, opts: { timeoutMs?: number; headers?: Record<string, string> } = {}): Promise<T> {
+  const res = await fetch(url, {
+    headers: { "user-agent": "Khabar/1.0 (news aggregator; https://github.com/himank09/khabar)", accept: "application/json", ...opts.headers },
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 6000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${new URL(url).hostname}`);
+  return res.json() as Promise<T>;
+}
