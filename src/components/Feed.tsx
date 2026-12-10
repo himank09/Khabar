@@ -87,7 +87,7 @@ export function Feed({ initial, tab, q, city, updatedAt }: { initial: S[]; tab: 
       <div className="grid gap-3">
         {rest.map((s, i) => <StoryCard key={s.id} s={s} pos={i + 1} tab={tab} onHide={(id) => setHidden((h) => [...h, id])} />)}
       </div>
-      {updatedAt && <p className="pt-4 text-center text-xs text-muted">Updated {new Date(updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · sources checked every 10 minutes</p>}
+      {updatedAt && <p className="pt-4 text-center text-xs text-muted" suppressHydrationWarning>Updated {new Date(updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · sources checked every 10 minutes</p>}
     </div>
   );
 }
