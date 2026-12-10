@@ -1,4 +1,5 @@
 import { refreshTodayLine } from "./today";
+import { enrichImages } from "./ogimage";
 import { ensureSchema, sql } from "./db";
 import { COMMUNITY_SOURCES, RSS_SOURCES } from "./sources";
 import { fetchRss } from "./fetchers/rss";
@@ -108,6 +109,8 @@ export async function runIngest(trigger = "cron") {
       await sql`update clusters set centroid = ${c.centroid ?? null}, token_sig = ${c.sig.join(" ")} where id = ${id}`;
     }
     await refreshClusterStats([...touched]);
+    // 4b) Photos for top stories whose feeds carried none
+    const imagesFound = await enrichImages(15, Date.now() + 6000).catch(() => 0);
 
     // 5) Summarise changed clusters within the remaining time budget
     const budgetEnd = t0 + Number(process.env.INGEST_BUDGET_MS || 50000);
@@ -123,7 +126,7 @@ export async function runIngest(trigger = "cron") {
     const stats = {
       fetched: fetched.length, fresh: fresh.length, new_items: newItems.length, clusters_created: created, items_joined: joined,
       summarized: sum.summarized, summarize_failed: sum.failed, llm_calls: llmStats.calls, embed_calls: llmStats.embedCalls,
-      llm_provider: llmStats.provider || null, per_source: perSource, fetch_ms: tFetch, total_ms: Date.now() - t0,
+      llm_provider: llmStats.provider || null, per_source: perSource, images_found: imagesFound, fetch_ms: tFetch, total_ms: Date.now() - t0,
     };
     if ("errors" in sum && sum.errors?.length) errors.push(...sum.errors.map((e) => `summarize: ${e}`));
     await sql`update ingest_runs set finished_at = now(), ok = true, stats = ${sql.json(stats as never)}, errors = ${sql.json(errors.slice(0, 40) as never)} where id = ${run.id}`;

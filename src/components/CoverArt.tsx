@@ -18,7 +18,7 @@ export function CoverArt({ id, category, word, className = "" }: { id: number; c
   const label = (word || category).split(/[,|]/)[0].trim().slice(0, 18);
   const size = label.length > 12 ? 44 : label.length > 8 ? 56 : 72;
   return (
-    <svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" className={className} role="img" aria-label={`${category} cover`}>
+    <svg viewBox="0 0 400 240" preserveAspectRatio="xMinYMax slice" className={className} role="img" aria-label={`${category} cover`}>
       <defs>
         <radialGradient id={`${gid}a`} cx={`${r(0, 10, 50)}%`} cy={`${r(4, 10, 60)}%`} r="75%">
           <stop offset="0" stopColor={t.a} stopOpacity=".95" />
@@ -43,7 +43,7 @@ export function CoverArt({ id, category, word, className = "" }: { id: number; c
       <circle cx={r(20, 240, 380)} cy={r(24, 20, 120)} r={r(28, 30, 70)} fill="#fff" fillOpacity=".06" />
       <text x="380" y="84" textAnchor="end" fontSize="92" fill="#fff" fillOpacity=".12" fontFamily="var(--font-display), Georgia, serif">{t.glyph}</text>
       <text x="22" y="214" fontSize={size} fontStyle="italic" fill={`url(#${gid}t)`} fontFamily="var(--font-display), Georgia, serif" letterSpacing="-1">{label}</text>
-      <text x="24" y="34" fontSize="11" fill="#fff" fillOpacity=".7" fontFamily="var(--font-geist-mono), monospace" letterSpacing="2">{category.toUpperCase()} · KHABAR</text>
+      <text x="24" y="226" fontSize="0" fill="#fff" fillOpacity=".7" fontFamily="var(--font-geist-mono), monospace" letterSpacing="2">{category.toUpperCase()} · KHABAR</text>
     </svg>
   );
 }
