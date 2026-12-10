@@ -1,5 +1,6 @@
 import type { TrustResult, LlmTrust, FactCheckHit } from "@/lib/trust/engine";
 import { serverT } from "@/lib/i18n-server";
+import { translateTexts } from "@/lib/translate";
 
 // One palette: muted green for good, amber for in-between, muted red for bad.
 const TONE: Record<string, string> = {
@@ -8,14 +9,22 @@ const TONE: Record<string, string> = {
 };
 
 /** "Why this rating": the trust engine's score with every signal's contribution, the claim matrix and fact-checks. */
-export async function TrustPanel({ trust, llm, factcheck }: { trust: TrustResult | null | undefined; llm?: LlmTrust | null; factcheck?: FactCheckHit[] | null }) {
+export async function TrustPanel({ id, trust, llm, factcheck, wide = false }: { id: number; trust: TrustResult | null | undefined; llm?: LlmTrust | null; factcheck?: FactCheckHit[] | null; wide?: boolean }) {
   if (!trust) return null;
-  const { t } = await serverT();
+  const { t, lang } = await serverT();
+  // The engine writes its explanations in English: show them in the reader's language (cached; never blocks the page).
+  if (lang.code !== "en") {
+    const src = [trust.headline, ...trust.signals.flatMap((s) => [s.name, s.detail]), ...(llm?.claims ?? []).map((c) => c.claim)];
+    const out = await translateTexts(src, lang.code, `trust:${id}:${trust.score}:${src.length}`, 3 * 24 * 3600e3, { wait: false }).catch(() => src);
+    let i = 0;
+    trust = { ...trust, headline: out[i++], signals: trust.signals.map((s) => ({ ...s, name: out[i++], detail: out[i++] })) };
+    if (llm?.claims) llm = { ...llm, claims: llm.claims.map((c) => ({ ...c, claim: out[i++] })) };
+  }
   const max = Math.max(...trust.signals.map((s) => Math.abs(s.impact)), 0.5);
   return (
-    <section aria-labelledby="why-rating" className="glass rounded-3xl p-5">
+    <section id="why" aria-labelledby="why-rating" className={`scroll-mt-24 rounded-[28px] bg-[#1c1914] ${wide ? "p-6 md:p-8" : "p-5"}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="why-rating" className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">{t("whyRating")}</h2>
+        <h2 id="why-rating" className={wide ? "display text-3xl" : "font-mono text-[10px] uppercase tracking-[.2em] text-muted"}>{t("whyRating")}</h2>
         <span className="text-xs text-muted">{trust.confidence} {t("confidence")}</span>
       </div>
       <div className="mt-3 flex items-end gap-3">
@@ -26,7 +35,7 @@ export async function TrustPanel({ trust, llm, factcheck }: { trust: TrustResult
         </div>
       </div>
       <p className="mt-3 text-sm">{trust.headline}</p>
-      <ul className="mt-4 space-y-3" aria-label="Signals">
+      <ul className={`mt-5 ${wide ? "grid gap-x-8 gap-y-4 sm:grid-cols-2" : "space-y-3"}`} aria-label="Signals">
         {trust.signals.map((s) => (
           <li key={s.key}>
             <div className="flex items-center justify-between gap-2 text-xs">

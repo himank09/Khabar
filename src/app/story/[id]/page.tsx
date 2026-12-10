@@ -2,14 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getRelated, getStory } from "@/lib/queries";
-import { CoverageBar, Favicon, VerifyMeter, VerifyPill } from "@/components/Badges";
+import { CoverageBar, Favicon, TRUST_HEX, TrustBadge, VerifyMeter } from "@/components/Badges";
 import { TrustPanel } from "@/components/TrustPanel";
 import { sql } from "@/lib/db";
 import { OutLink, Tracker } from "@/components/Tracker";
 import { StoryBody } from "@/components/StoryBody";
 import { StoryCard } from "@/components/StoryCard";
 import { displayHeadline } from "@/components/Headline";
-import { StoryHeadline } from "@/components/Translated";
+import { StoryHeadline, TimelineTitle, TranslationSeed } from "@/components/Translated";
+import { cachedCardTranslations } from "@/lib/translate";
+import { verification } from "@/lib/verify";
 import { serverT } from "@/lib/i18n-server";
 import { Visual } from "@/components/Visual";
 import { ThemeSync } from "@/components/ThemeSync";
@@ -29,7 +31,7 @@ const KIND_LABEL: Record<string, string> = { rss: "Outlet", gnews: "Outlet", x: 
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="glass rounded-3xl p-5">
+    <section className="rounded-[28px] bg-[#15130f] p-5">
       <h2 className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">{title}</h2>
       {children}
     </section>
@@ -49,44 +51,52 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   const xPosts = items.filter((i) => i.source_kind === "x");
   const community = items.filter((i) => ["reddit", "hn", "bluesky"].includes(i.source_kind));
   const lead = outlets[0] ?? items[0];
-  const { t } = await serverT();
+  const { t, lang } = await serverT();
+  const seed = lang.code === "en" ? {} : await cachedCardTranslations([c.id, ...related.map((r) => r.id)], lang.code).catch(() => ({}));
   const shown = displayHeadline(c);
 
   return (
+    <TranslationSeed lang={lang.code} data={seed}>
     <main id="main" tabIndex={-1} className="pb-24 outline-none" style={themeVars(c.category)}>
       <Tracker clusterId={c.id} category={c.category} tags={c.tags} />
       <ThemeSync cat={c.category} />
 
-      {/* cinematic header */}
-      <section className="relative isolate -mt-16 h-[62vh] min-h-[460px] overflow-hidden">
-        <Visual src={c.image} id={c.id} category={c.category} word={c.emphasis} alt={c.headline} className="absolute inset-0" imgClassName="kenburns" eager />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0c0b0a] via-[#0c0b0a]/75 to-[#0c0b0a]/30" />
-                <div className="relative z-10 mx-auto flex h-full max-w-[1280px] flex-col justify-end px-4 pb-10">
-          <Link href="/" className="glass mb-6 inline-flex w-fit items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm text-fg/80 transition hover:text-fg"><span aria-hidden>←</span> {t("allStories")}</Link>
-          <div className="rise flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full border border-fg/30 bg-black/30 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-fg/90 backdrop-blur">{t(`tab.${c.category}`)}</span>
-            <VerifyPill c={c} />
-            {c.location && <span className="text-fg/70">{c.location}</span>}
-            <span className="text-fg/60" suppressHydrationWarning>· first seen {timeAgo(c.first_seen)} · updated {timeAgo(c.last_updated)}</span>
+      {/* header: headline and a big trust gauge beside the picture (shown whole, in a fixed 16:9 frame) */}
+      <section className="mx-auto max-w-[1280px] px-4 pt-4">
+        <Link href="/" className="state morph mb-5 inline-flex w-fit items-center gap-1.5 bg-[#1c1914] px-4 py-2 text-sm text-fg/85"><span aria-hidden>←</span> {t("allStories")}</Link>
+        <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
+          <div className="order-2 min-w-0 lg:order-1">
+            <div className="rise flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-full bg-[#1c1914] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-accent">{t(`tab.${c.category}`)}</span>
+              {c.location && <span className="text-fg/70">{c.location}</span>}
+              <span className="text-fg/60" suppressHydrationWarning>· {t("updated")} {timeAgo(c.last_updated)}</span>
+            </div>
+            <h1 className="rise mt-4 text-[clamp(30px,4.2vw,56px)] font-semibold leading-[1.06] tracking-tight" style={{ viewTransitionName: `story-title-${c.id}`, animationDelay: ".06s" }}>
+              <StoryHeadline s={c} />
+            </h1>
+            <div className="rise mt-3 space-y-1 text-sm text-fg/60" style={{ animationDelay: ".12s" }}>
+              {shown !== c.headline && <p>{t("plainHeadline")}: <span className="text-fg/85">{c.headline}</span></p>}
+              {c.original_headline && c.original_headline !== c.headline && <p>{t("originalHeadline")}: <span className="italic">“{c.original_headline}”</span></p>}
+            </div>
+            <a href="#why" className="rise state mt-6 flex w-fit items-center gap-4 rounded-[28px] bg-[#1c1914] py-3 pl-3 pr-6" style={{ ["--tc" as string]: TRUST_HEX[verification(c).level], animationDelay: ".18s" }}>
+              <TrustBadge c={c} size="lg" />
+              <span className="max-w-[18rem] text-sm leading-snug text-fg/80">{c.trust?.headline ?? verification(c).detail} <span className="text-accent">{t("whyRating")} ↓</span></span>
+            </a>
           </div>
-          <h1 className="rise mt-4 max-w-5xl text-[36px] font-semibold leading-[1.03] tracking-tight md:text-[64px]" style={{ animationDelay: ".08s" }}>
-            <StoryHeadline s={c} />
-          </h1>
-          <div className="rise mt-4 space-y-1 text-sm text-fg/60" style={{ animationDelay: ".16s" }}>
-            {shown !== c.headline && <p>{t("plainHeadline")}: <span className="text-fg/85">{c.headline}</span></p>}
-            {c.original_headline && c.original_headline !== c.headline && <p>{t("originalHeadline")}: <span className="italic">“{c.original_headline}”</span></p>}
-          </div>
+          <Visual src={c.image} id={c.id} category={c.category} word={c.emphasis} alt={c.headline} vt={`story-img-${c.id}`} eager
+            className="order-1 aspect-[16/9] w-full rounded-[28px] lg:order-2" />
         </div>
       </section>
 
-      <div className="mx-auto mt-8 grid max-w-[1280px] gap-10 px-4 lg:grid-cols-[1fr_340px]">
+      <div className="mx-auto mt-10 grid max-w-[1280px] gap-10 px-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <article className="min-w-0 space-y-8">
           <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
-            <span>{c.source_count} {c.source_count === 1 ? "outlet" : "outlets"} · {c.x_count} X {c.x_count === 1 ? "post" : "posts"} · {community.length} community</span>
+            <span>{c.source_count} {t("outlets")} · {c.x_count} {t("xPosts")} · {community.length} {t("community")}</span>
             <CoverageBar c={c} className="h-1.5 max-w-[220px]" />
           </div>
           <StoryBody id={c.id} headline={c.headline} summary={c.summary} fallback={c.snippet || "Summary is being prepared. Read the original reports below."} />
           {c.summary && <p className="text-xs text-muted">{t("aiNote")}</p>}
+          <TrustPanel id={c.id} trust={c.trust} llm={trustExtra?.trust_llm} factcheck={trustExtra?.factcheck} wide />
 
           <section>
             <h2 className="display mb-4 text-3xl"><em className="kw">{t("timeline")}</em></h2>
@@ -96,7 +106,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                 <li key={i.id} className="reveal relative">
                   <span aria-hidden className={`absolute -left-[23px] top-5 h-3 w-3 rounded-full ring-4 ring-[#0c0b0a] ${i.source_kind === "x" ? "bg-white" : i.source_kind === "rss" || i.source_kind === "gnews" ? "bg-accent" : "bg-fg/40"}`} />
                   <OutLink href={i.url} clusterId={c.id} source={i.source_name} kind={i.source_kind}
-                    className="glass glow-card group block rounded-2xl p-4">
+                    className="glow-card group block rounded-[20px] p-4">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                       <Favicon domain={i.source_domain} size={16} />
                       <span className="font-medium text-fg">{i.source_name}</span>
@@ -104,7 +114,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
                       <span>· {new Date(i.published_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })} IST</span>
                       <span aria-hidden className="ml-auto opacity-0 transition group-hover:opacity-100">↗</span>
                     </div>
-                    <div className="mt-1.5 leading-snug transition group-hover:text-cink">{i.source_kind === "x" ? truncate(i.snippet, 280) : i.title}</div>
+                    <div className="mt-1.5 leading-snug transition group-hover:text-cink">{i.source_kind === "x" ? truncate(i.snippet, 280) : <TimelineTitle storyId={c.id} itemId={i.id} title={i.title} />}</div>
                   </OutLink>
                 </li>
               ))}
@@ -114,7 +124,6 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
 
         <aside aria-label={t("verification")} className="space-y-5 lg:sticky lg:top-20 lg:self-start">
           <VerifyMeter c={c} />
-          <TrustPanel trust={c.trust} llm={trustExtra?.trust_llm} factcheck={trustExtra?.factcheck} />
           <Panel title={t("coverage")}>
             <CoverageBar c={c} className="mt-3 h-2" />
             <div className="mt-2.5 flex gap-4 text-xs text-muted">
@@ -152,10 +161,11 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
           )}
           <Link href={`/ask?q=${encodeURIComponent(`Tell me more about: ${c.headline}`)}`} className="glass block rounded-3xl p-5 text-sm text-fg/75 transition hover:text-fg">
             <span className="display text-xl text-fg"><span aria-hidden>✦ </span><em className="kw">{t("askFollowUp")}</em></span>
-            <span className="mt-1 block text-xs text-muted">Answers come only from verified, cited stories.</span>
+            <span className="mt-1 block text-xs text-muted">{t("askNote")}</span>
           </Link>
         </aside>
       </div>
     </main>
+    </TranslationSeed>
   );
 }

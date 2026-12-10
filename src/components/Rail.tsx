@@ -4,8 +4,9 @@ import type { StoryCard as S } from "@/lib/queries";
 import { theme } from "@/lib/theme";
 import { track } from "@/lib/client";
 import { timeAgo, truncate } from "@/lib/text";
-import { StoryHeadline } from "./Translated";
-import { VerifyPill } from "./Badges";
+import { StoryHeadline, StoryTldr } from "./Translated";
+import { TrustBadge, VerifyPill, trustEdge } from "./Badges";
+import { morphFrom } from "./cardKit";
 import { Visual } from "./Visual";
 import { useT } from "./I18n";
 
@@ -19,30 +20,40 @@ export function Rail({ category, stories }: { category: string; stories: S[] }) 
   const id = `sec-${category.toLowerCase()}`;
   return (
     <section className="reveal" aria-labelledby={id}>
-      <div className="mb-4 flex items-end justify-between gap-4 border-b border-line pb-3">
+      <div className="mb-5 flex items-end justify-between gap-4">
         <h2 id={id} className="display text-[30px] leading-none md:text-[34px]">
           <span aria-hidden className="mr-2 text-accent">{th.glyph}</span>{t(`tab.${category}`)}
         </h2>
-        <Link href={`/?tab=${encodeURIComponent(category)}`} className="text-sm text-muted transition hover:text-accent">{t("seeAll")} →</Link>
+        <Link href={`/?tab=${encodeURIComponent(category)}`} className="morph state bg-[#1c1914] px-4 py-2 text-sm text-fg/80">{t("seeAll")} →</Link>
       </div>
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        <Link href={`/story/${lead.id}`} onClick={() => open(lead, 0)} className="glow-card glass group overflow-hidden rounded-3xl md:col-span-2 xl:row-span-2">
-          <Visual src={lead.image} id={lead.id} category={lead.category} word={lead.emphasis} alt={lead.headline} className="aspect-[16/9] w-full" imgClassName="transition duration-700 group-hover:scale-105" />
-          <div className="space-y-2.5 p-5">
-            <VerifyPill c={lead} />
-            <h3 className="text-[22px] font-semibold leading-snug tracking-tight md:text-[26px]"><StoryHeadline s={lead} /></h3>
-            <p className="line-clamp-3 text-[15px] leading-relaxed text-fg/70">{truncate(lead.summary?.tldr || lead.snippet || "", 220)}</p>
-            <p className="text-xs text-muted" suppressHydrationWarning>{lead.sources[0]?.name}{lead.sources.length > 1 ? ` +${lead.sources.length - 1}` : ""} · {timeAgo(lead.last_updated)}</p>
-          </div>
-        </Link>
-        {rest.slice(0, 4).map((s, i) => (
-          <Link key={s.id} href={`/story/${s.id}`} onClick={() => open(s, i + 1)} className="glow-card glass group flex gap-4 overflow-hidden rounded-3xl p-3 xl:flex-col xl:p-0">
-            <Visual src={s.image} id={s.id} category={s.category} word={s.emphasis} className="h-24 w-28 shrink-0 rounded-2xl xl:aspect-[16/9] xl:h-auto xl:w-full xl:rounded-none" imgClassName="transition duration-700 group-hover:scale-105" />
-            <div className="min-w-0 space-y-2 xl:p-4 xl:pt-0">
-              <h3 className="line-clamp-3 text-[16px] font-semibold leading-snug"><StoryHeadline s={s} /></h3>
-              <p className="text-xs text-muted" suppressHydrationWarning>{s.sources[0]?.name} · {timeAgo(s.last_updated)}</p>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <article data-story data-speak={lead.headline} className="glow-card group overflow-hidden rounded-[28px] md:col-span-2 xl:row-span-2" style={trustEdge(lead)}>
+          <Link href={`/story/${lead.id}`} onClick={(e) => { morphFrom(e, lead.id); open(lead, 0); }} className="block">
+            <div className="relative">
+              <Visual src={lead.image} id={lead.id} category={lead.category} word={lead.emphasis} alt={lead.headline} data-vt-img className="sheen aspect-[16/9] w-full" />
+              <div className="absolute left-3 top-3 z-[2]"><TrustBadge c={lead} /></div>
+            </div>
+            <div className="space-y-2.5 p-5">
+              <h3 data-vt-title className="line-clamp-3 text-[22px] font-semibold leading-snug tracking-tight md:text-[26px]"><StoryHeadline s={lead} /></h3>
+              <p className="line-clamp-3 text-[15px] leading-relaxed text-fg/70"><StoryTldr id={lead.id} text={truncate(lead.summary?.tldr || lead.snippet || "", 220)} /></p>
+              <p className="text-xs text-muted" suppressHydrationWarning>{lead.sources[0]?.name}{lead.sources.length > 1 ? ` +${lead.sources.length - 1}` : ""} · {timeAgo(lead.last_updated)}</p>
             </div>
           </Link>
+        </article>
+        {rest.slice(0, 4).map((s, i) => (
+          <article key={s.id} data-story data-speak={s.headline} className="glow-card group overflow-hidden rounded-[24px]" style={trustEdge(s)}>
+            <Link href={`/story/${s.id}`} onClick={(e) => { morphFrom(e, s.id); open(s, i + 1); }} className="flex gap-4 p-3 xl:flex-col xl:p-0">
+              <div className="relative w-32 shrink-0 xl:w-full">
+                <Visual src={s.image} id={s.id} category={s.category} word={s.emphasis} data-vt-img className="sheen aspect-[3/2] w-full rounded-[16px] xl:aspect-[16/9] xl:rounded-none" />
+                <div className="absolute left-2 top-2 z-[2] hidden xl:block"><TrustBadge c={s} size="sm" /></div>
+              </div>
+              <div className="min-w-0 space-y-2 xl:p-4 xl:pt-0">
+                <span className="xl:hidden"><VerifyPill c={s} /></span>
+                <h3 data-vt-title className="line-clamp-3 text-[16px] font-semibold leading-snug"><StoryHeadline s={s} /></h3>
+                <p className="text-xs text-muted" suppressHydrationWarning>{s.sources[0]?.name} · {timeAgo(s.last_updated)}</p>
+              </div>
+            </Link>
+          </article>
         ))}
       </div>
     </section>

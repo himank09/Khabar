@@ -108,3 +108,60 @@ export function XBadge({ n }: { n: number }) {
     </span>
   );
 }
+
+/** Semantic colour per level: muted green / amber / grey / red. */
+export const TRUST_HEX = { confirmed: "#8fd19e", developing: "#E0A458", unverified: "#a8a29a", false: "#ef8a7a" } as const;
+
+function TrustIcon({ level, className = "" }: { level: keyof typeof TRUST_HEX; className?: string }) {
+  const p = { fill: "none", stroke: "currentColor", strokeWidth: 2.4, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={className}>
+      {level === "confirmed" && <path {...p} d="M5 12.5l4.5 4.5L19 7.5" />}
+      {level === "developing" && <><circle {...p} cx="12" cy="12" r="8" /><path {...p} d="M12 7.5V12l3 2" /></>}
+      {level === "unverified" && <><path {...p} d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.5-1.5 1.1-1.5 2.1v.4" /><circle cx="12" cy="18" r="1.3" fill="currentColor" /></>}
+      {level === "false" && <><path {...p} d="M12 3.5L2.8 19.5h18.4z" /><path {...p} d="M12 10v4" /><circle cx="12" cy="17" r="1.2" fill="currentColor" /></>}
+    </svg>
+  );
+}
+
+/** Ring gauge showing the trust score (0-100) with the level's icon in the middle. */
+export function TrustRing({ c, size = 44, stroke = 4 }: { c: Counts; size?: number; stroke?: number }) {
+  const v = verification(c);
+  const score = c.trust ? c.trust.score : Math.round(v.score * 100);
+  const r = (size - stroke) / 2, len = 2 * Math.PI * r;
+  return (
+    <span className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size, color: TRUST_HEX[v.level] }}>
+      <svg viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity=".22" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round"
+          strokeDasharray={len} strokeDashoffset={len * (1 - score / 100)} className="ring-draw" style={{ ["--len" as string]: len }} />
+      </svg>
+      <TrustIcon level={v.level} className="h-[42%] w-[42%]" />
+    </span>
+  );
+}
+
+/** The big, at-a-glance trust badge used on top of every story picture. */
+export function TrustBadge({ c, size = "md" }: { c: Counts; size?: "sm" | "md" | "lg" }) {
+  const v = verification(c);
+  const label = useVerifyLabel()(v);
+  const t = useT();
+  const score = c.trust ? c.trust.score : Math.round(v.score * 100);
+  const ring = size === "lg" ? 64 : size === "md" ? 40 : 30;
+  return (
+    <span role="img" aria-label={`${t("verification")}: ${label}, ${t("trustScore")} ${score}/100`}
+      className={`trust-badge inline-flex items-center gap-2 rounded-full bg-[#0c0b0a]/85 py-1 pl-1 pr-3.5 shadow-[0_4px_18px_rgba(0,0,0,.35)] ring-1 ring-inset ${size === "lg" ? "gap-3 pr-5" : ""}`}
+      style={{ ["--tc" as string]: TRUST_HEX[v.level], color: TRUST_HEX[v.level], boxShadow: `inset 0 0 0 1px ${TRUST_HEX[v.level]}55, 0 4px 18px rgba(0,0,0,.35)` }}>
+      <TrustRing c={c} size={ring} stroke={size === "lg" ? 5 : 3.5} />
+      <span className="flex flex-col leading-none">
+        <span className={`font-semibold ${size === "lg" ? "text-lg" : size === "md" ? "text-[13px]" : "text-[11.5px]"}`}>{label}</span>
+        <span className={`mt-1 font-mono tabular-nums text-fg/70 ${size === "lg" ? "text-sm" : "text-[10.5px]"}`}>{t("trustScoreShort")} {score}</span>
+      </span>
+    </span>
+  );
+}
+
+/** Left-edge colour line for a card, by trust level. */
+export function trustEdge(c: Counts): React.CSSProperties {
+  return { ["--tc" as string]: TRUST_HEX[verification(c).level] };
+}
