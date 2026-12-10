@@ -1,17 +1,30 @@
 name: Ingest news
 
+# GitHub often delays or drops very frequent schedules, so each run triggers ingestion
+# three times, ten minutes apart. Two schedules an hour keep it close to every 10 minutes.
+# The site also refreshes itself lazily when a visitor arrives and the data is stale.
 on:
   schedule:
-    - cron: "*/10 * * * *" # every 10 minutes (GitHub may delay a few minutes; the site also self-refreshes on visits)
+    - cron: "7,37 * * * *"
   workflow_dispatch:
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
 
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 32
     steps:
-      - name: Trigger ingestion
+      - name: Trigger ingestion (x3, 10 minutes apart)
         run: |
-          curl -sS --fail-with-body --max-time 120 \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            "${{ secrets.KHABAR_URL }}/api/cron/ingest?trigger=github" | head -c 2000
+          for i in 1 2 3; do
+            echo "::group::run $i"
+            curl -sS --max-time 120 \
+              -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+              "${{ secrets.KHABAR_URL }}/api/cron/ingest?trigger=github" | head -c 1500 || true
+            echo
+            echo "::endgroup::"
+            if [ "$i" -lt 3 ]; then sleep 590; fi
+          done
