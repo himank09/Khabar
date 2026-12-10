@@ -21,6 +21,7 @@ async function geminiGenerate(prompt: string, json: boolean, temperature: number
   const key = process.env.GEMINI_API_KEY!;
   const models = workingGeminiModel ? [workingGeminiModel, ...geminiModels().filter((m) => m !== workingGeminiModel)] : geminiModels();
   let lastErr: Error | null = null;
+  const tried: string[] = [];
   for (const model of models) {
     const res = await fetch(`${GEMINI}/models/${model}:generateContent?key=${key}`, {
       method: "POST",
@@ -32,7 +33,9 @@ async function geminiGenerate(prompt: string, json: boolean, temperature: number
       signal: AbortSignal.timeout(timeoutMs),
     });
     if ([400, 404, 429, 500, 503].includes(res.status)) {
-      lastErr = new Error(`gemini ${model} HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      const body = (await res.text()).replace(/\s+/g, " ");
+      tried.push(`${model}=${res.status}`);
+      lastErr = new Error(`gemini all failed [${tried.join(", ")}]: ${body.match(/"message": "([^"]{0,220})/)?.[1] ?? body.slice(0, 160)}`);
       if (workingGeminiModel === model) workingGeminiModel = null;
       continue; // model unavailable, overloaded or rate-limited: try the next one
     }
