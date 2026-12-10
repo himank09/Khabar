@@ -59,10 +59,10 @@ export function LanguagePicker({ compact = false, className = "inline-flex" }: {
   return (
     <>
       <button type="button" onClick={() => { setQ(""); setActive(0); setOpen(true); }} aria-haspopup="dialog"
-        aria-label={`${t("language")}: ${lang.native}`}
         className={`morph state h-10 items-center gap-2 bg-[#1c1914] px-3.5 text-sm text-fg/90 ${className}`}>
         <span aria-hidden className="text-muted">文</span>
-        {!compact && <span className="max-w-[9rem] truncate">{lang.native}</span>}
+        <span className="sr-only">{t("language")}: </span>
+        <span className={compact ? "sr-only" : "max-w-[9rem] truncate"}>{lang.native}</span>
         {pending && <span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-accent border-t-transparent" />}
       </button>
       <dialog ref={dlg} data-lenis-prevent onClose={() => setOpen(false)} onClick={(e) => e.target === dlg.current && setOpen(false)} aria-label={t("language")}

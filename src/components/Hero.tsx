@@ -7,7 +7,8 @@ import { themeVars } from "@/lib/theme";
 import { track } from "@/lib/client";
 import { timeAgo, truncate } from "@/lib/text";
 import { StoryHeadline, StoryTldr } from "./Translated";
-import { SourceStack, TrustBadge, trustEdge } from "./Badges";
+import { SourceStack, TrustBadge, trustEdge, useVerifyLabel } from "./Badges";
+import { verification } from "@/lib/verify";
 import { morphFrom } from "./cardKit";
 import { Visual } from "./Visual";
 import { applyTheme } from "./ThemeSync";
@@ -28,6 +29,7 @@ export function Hero({ stories }: { stories: S[] }) {
   }, []);
   const reduce = osReduce || userReduce;
   const t = useT();
+  const vl = useVerifyLabel();
   const root = useRef<HTMLElement>(null);
   const touch = useRef<number | null>(null);
   const n = stories.length;
@@ -56,7 +58,7 @@ export function Hero({ stories }: { stories: S[] }) {
 
   const spring = { type: "spring" as const, stiffness: 260, damping: 30, mass: 0.9 };
   return (
-    <section ref={root} data-story data-speak={`${t(`tab.${s.category}`)}. ${s.headline}`}
+    <section ref={root} data-story data-speak={`${vl(verification(s))}${s.trust ? `, trust ${s.trust.score}` : ""}. ${s.headline}`}
       onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
       className="glow-card relative isolate overflow-hidden rounded-[32px]"
       style={{ ...themeVars(s.category), ...trustEdge(s) }}

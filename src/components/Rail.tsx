@@ -5,7 +5,8 @@ import { theme } from "@/lib/theme";
 import { track } from "@/lib/client";
 import { timeAgo, truncate } from "@/lib/text";
 import { StoryHeadline, StoryTldr } from "./Translated";
-import { TrustBadge, VerifyPill, trustEdge } from "./Badges";
+import { TrustBadge, VerifyPill, trustEdge, useVerifyLabel } from "./Badges";
+import { verification } from "@/lib/verify";
 import { morphFrom } from "./cardKit";
 import { Visual } from "./Visual";
 import { useT } from "./I18n";
@@ -14,6 +15,8 @@ import { useT } from "./I18n";
 export function Rail({ category, stories }: { category: string; stories: S[] }) {
   const th = theme(category);
   const t = useT();
+  const vl = useVerifyLabel();
+  const say = (s: S) => `${vl(verification(s))}${s.trust ? `, trust ${s.trust.score}` : ""}. ${s.headline}`;
   if (!stories.length) return null;
   const [lead, ...rest] = stories;
   const open = (s: S, i: number) => track({ type: "story_open", cluster_id: s.id, value: i, meta: { tab: `section:${category}`, category: s.category } });
@@ -27,7 +30,7 @@ export function Rail({ category, stories }: { category: string; stories: S[] }) 
         <Link href={`/?tab=${encodeURIComponent(category)}`} className="morph state bg-[#1c1914] px-4 py-2 text-sm text-fg/80">{t("seeAll")} →</Link>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <article data-story data-speak={lead.headline} className="glow-card group overflow-hidden rounded-[28px] md:col-span-2 xl:row-span-2" style={trustEdge(lead)}>
+        <article data-story data-speak={say(lead)} className="glow-card group overflow-hidden rounded-[28px] md:col-span-2 xl:row-span-2" style={trustEdge(lead)}>
           <Link href={`/story/${lead.id}`} onClick={(e) => { morphFrom(e, lead.id); open(lead, 0); }} className="block">
             <div className="relative">
               <Visual src={lead.image} id={lead.id} category={lead.category} word={lead.emphasis} alt={lead.headline} data-vt-img className="sheen aspect-[16/9] w-full" />
@@ -41,7 +44,7 @@ export function Rail({ category, stories }: { category: string; stories: S[] }) 
           </Link>
         </article>
         {rest.slice(0, 4).map((s, i) => (
-          <article key={s.id} data-story data-speak={s.headline} className="glow-card group overflow-hidden rounded-[24px]" style={trustEdge(s)}>
+          <article key={s.id} data-story data-speak={say(s)} className="glow-card group overflow-hidden rounded-[24px]" style={trustEdge(s)}>
             <Link href={`/story/${s.id}`} onClick={(e) => { morphFrom(e, s.id); open(s, i + 1); }} className="flex gap-4 p-3 xl:flex-col xl:p-0">
               <div className="relative w-32 shrink-0 xl:w-full">
                 <Visual src={s.image} id={s.id} category={s.category} word={s.emphasis} data-vt-img className="sheen aspect-[3/2] w-full rounded-[16px] xl:aspect-[16/9] xl:rounded-none" />

@@ -23,7 +23,7 @@ function describe(el: Element, t: (k: string) => string): string {
   if (story) {
     const all = [...document.querySelectorAll("[data-story]")];
     const n = all.indexOf(story) + 1;
-    return `${t("storyNofM").replace("{n}", String(n)).replace("{m}", String(all.length))}. ${story.getAttribute("data-speak") ?? ""} ${t("pressEnter")}`;
+    return `${t("storyNofM").replace("{n}", String(n)).replace("{m}", String(all.length))}. ${(story.getAttribute("data-speak") ?? "").replace(/[.\s]*$/, "")}. ${t("pressEnter")}`;
   }
   const own = el.getAttribute("data-speak") || el.getAttribute("aria-label") || (el as HTMLElement).innerText || el.getAttribute("title") || "";
   const role = el.getAttribute("role") || el.tagName.toLowerCase();
