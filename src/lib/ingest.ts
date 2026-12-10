@@ -1,0 +1,136 @@
+import { ensureSchema, sql } from "./db";
+import { COMMUNITY_SOURCES, RSS_SOURCES } from "./sources";
+import { fetchRss } from "./fetchers/rss";
+import { fetchBluesky, fetchHN, fetchReddit } from "./fetchers/community";
+import { fetchX } from "./fetchers/x";
+import { embed, llmStats } from "./llm";
+import { addToCentroid, loadActiveClusters, mergeSig, refreshClusterStats, similarity, type ActiveCluster } from "./cluster";
+import { summarizePending } from "./summarize";
+import { titleKey, tokens, truncate } from "./text";
+import type { RawItem } from "./types";
+
+const MATCH = 0.86;
+
+export async function runIngest(trigger = "cron") {
+  await ensureSchema();
+  const t0 = Date.now();
+  // simple lock: skip if another run started in the last 4 minutes and hasn't finished
+  const running = await sql`select id from ingest_runs where finished_at is null and started_at > now() - interval '4 minutes' limit 1`;
+  if (running.length) return { skipped: true, reason: "another run in progress" };
+  const [run] = await sql<{ id: string }[]>`insert into ingest_runs (trigger) values (${trigger}) returning id`;
+  const errors: string[] = [];
+  const perSource: Record<string, number> = {};
+  llmStats.calls = 0; llmStats.failures = 0; llmStats.embedCalls = 0;
+
+  try {
+    // 1) Fetch everything in parallel
+    const tasks: Promise<RawItem[]>[] = [
+      ...[...RSS_SOURCES].map((s) => fetchRss(s).then((r) => ((perSource[s.id] = r.length), r)).catch((e) => { errors.push(`${s.id}: ${e.message}`); perSource[s.id] = 0; return []; })),
+      ...COMMUNITY_SOURCES.map((s) => (s.kind === "hn" ? fetchHN(s) : fetchReddit(s)).then((r) => ((perSource[s.id] = r.length), r)).catch((e) => { errors.push(`${s.id}: ${e.message}`); perSource[s.id] = 0; return []; })),
+      fetchBluesky().then((r) => ((perSource["bluesky"] = r.length), r)).catch((e) => { errors.push(`bluesky: ${e.message}`); return []; }),
+      fetchX().then((r) => {
+        perSource["x"] = r.items.length;
+        for (const [k, v] of Object.entries(r.strategyCounts)) perSource[`x:${k}`] = v;
+        if (!r.items.length) errors.push(...r.errors.slice(0, 6));
+        return r.items;
+      }).catch((e) => { errors.push(`x: ${e.message}`); return []; }),
+    ];
+    const fetched = (await Promise.all(tasks)).flat();
+    const tFetch = Date.now() - t0;
+
+    // 2) Filter & dedupe inside the batch
+    const now = Date.now();
+    const seen = new Set<string>();
+    const fresh = fetched.filter((i) => {
+      const age = now - i.publishedAt.getTime();
+      if (age > 48 * 3600e3 || age < -3600e3) return false;
+      if (seen.has(i.url)) return false;
+      seen.add(i.url);
+      return true;
+    });
+    const existing = fresh.length
+      ? new Set((await sql<{ url: string }[]>`select url from items where url = any(${fresh.map((f) => f.url)})`).map((r) => r.url))
+      : new Set<string>();
+    const newItems = fresh.filter((i) => !existing.has(i.url)).sort((a, b) => a.publishedAt.getTime() - b.publishedAt.getTime());
+
+    // 3) Embed new items (batched, free tier)
+    const embs = await embed(newItems.map((i) => `${i.title}. ${truncate(i.snippet, 300)}`));
+
+    // 4) Cluster: exact headline key first, then semantic/lexical similarity against active clusters
+    const active = await loadActiveClusters();
+    const byId = new Map(active.map((c) => [c.id, c]));
+    const keys = newItems.map((i) => titleKey(i.title));
+    const keyRows = keys.length
+      ? await sql<{ title_key: string; cluster_id: string }[]>`select distinct on (title_key) title_key, cluster_id from items where title_key = any(${keys}) and cluster_id is not null and published_at > now() - interval '48 hours'`
+      : [];
+    const keyMap = new Map(keyRows.map((r) => [r.title_key, Number(r.cluster_id)]));
+    const touched = new Set<number>();
+    let created = 0, joined = 0;
+
+    for (let idx = 0; idx < newItems.length; idx++) {
+      const it = newItems[idx];
+      const emb = embs[idx];
+      const toks = tokens(`${it.title} ${it.sourceKind === "x" ? it.snippet : ""}`);
+      let target: ActiveCluster | undefined;
+      const k = keys[idx];
+      if (k.split(" ").length >= 4 && keyMap.has(k)) target = byId.get(keyMap.get(k)!);
+      if (!target) {
+        let best = 0;
+        for (const c of active) {
+          const s = similarity(toks, emb, c);
+          if (s > best) { best = s; target = c; }
+        }
+        if (best < MATCH) target = undefined;
+      }
+      if (!target) {
+        const [row] = await sql<{ id: string }[]>`insert into clusters (headline, original_headline, category, importance, first_seen, last_updated, image)
+          values (${it.title}, ${it.title}, ${it.hint ?? "India"}, ${it.sourceKind === "x" ? 3 : 4}, ${it.publishedAt}, ${it.publishedAt}, ${it.image ?? null}) returning id`;
+        target = { id: Number(row.id), centroid: null, n: 0, sig: [] };
+        active.unshift(target);
+        byId.set(target.id, target);
+        created++;
+      } else joined++;
+      addToCentroid(target, emb);
+      target.sig = mergeSig(target.sig, toks);
+      if (k) keyMap.set(k, target.id);
+      touched.add(target.id);
+      await sql`insert into items (url, title, snippet, source_name, source_domain, source_kind, author, image, published_at, engagement, title_key, embedding, cluster_id)
+        values (${it.url}, ${it.title}, ${it.snippet}, ${it.sourceName}, ${it.sourceDomain}, ${it.sourceKind}, ${it.author ?? null}, ${it.image ?? null},
+          ${it.publishedAt}, ${it.engagement ?? 0}, ${k}, ${emb ?? null}, ${target.id})
+        on conflict (url) do nothing`;
+    }
+    for (const id of touched) {
+      const c = byId.get(id)!;
+      await sql`update clusters set centroid = ${c.centroid ?? null}, token_sig = ${c.sig.join(" ")} where id = ${id}`;
+    }
+    await refreshClusterStats([...touched]);
+
+    // 5) Summarise changed clusters within the remaining time budget
+    const budgetEnd = t0 + Number(process.env.INGEST_BUDGET_MS || 50000);
+    const sum = await summarizePending({ deadline: budgetEnd });
+
+    // 6) Housekeeping
+    await sql`delete from items where published_at < now() - interval '7 days'`;
+    await sql`delete from clusters where last_updated < now() - interval '7 days'`;
+
+    const stats = {
+      fetched: fetched.length, fresh: fresh.length, new_items: newItems.length, clusters_created: created, items_joined: joined,
+      summarized: sum.summarized, summarize_failed: sum.failed, llm_calls: llmStats.calls, embed_calls: llmStats.embedCalls,
+      llm_provider: llmStats.provider || null, per_source: perSource, fetch_ms: tFetch, total_ms: Date.now() - t0,
+    };
+    if ("errors" in sum && sum.errors?.length) errors.push(...sum.errors.map((e) => `summarize: ${e}`));
+    await sql`update ingest_runs set finished_at = now(), ok = true, stats = ${sql.json(stats as never)}, errors = ${sql.json(errors.slice(0, 40) as never)} where id = ${run.id}`;
+    return { ok: true, ...stats, errors: errors.slice(0, 40) };
+  } catch (e) {
+    errors.push(`fatal: ${(e as Error).message}`);
+    await sql`update ingest_runs set finished_at = now(), ok = false, errors = ${sql.json(errors as never)}, stats = ${sql.json({ per_source: perSource, total_ms: Date.now() - t0 } as never)} where id = ${run.id}`;
+    throw e;
+  }
+}
+
+/** True if the newest successful run is older than `minutes` — used for lazy refresh on page views. */
+export async function isStale(minutes = 12) {
+  await ensureSchema();
+  const [r] = await sql<{ last: Date | null }[]>`select max(started_at) as last from ingest_runs`;
+  return !r?.last || Date.now() - new Date(r.last).getTime() > minutes * 60e3;
+}
