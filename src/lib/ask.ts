@@ -59,7 +59,10 @@ ${context}
 ${convo ? `CONVERSATION SO FAR:\n${convo}\n\n` : ""}User question: ${question}`;
   try {
     const answer = await generate(prompt, { temperature: 0.2, timeoutMs: 25000 });
-    return { answer: answer.trim(), citations, mode: "llm" };
+    // only show the stories the answer actually cites
+    const used = new Set([...answer.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])));
+    const cited = citations.filter((c) => used.has(c.n));
+    return { answer: answer.trim(), citations: cited.length ? cited : citations.slice(0, 3), mode: "llm" };
   } catch {
     return { answer: "The AI is busy right now, but these stories look relevant:\n\n" + stories.map((s, i) => `- **${s.headline}** [${i + 1}]`).join("\n"), citations, mode: "retrieval" };
   }
