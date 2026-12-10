@@ -13,6 +13,8 @@ interface LlmStory extends StorySummary {
   importance: number;
   location: string | null;
   tags: string[];
+  punchy_headline?: string;
+  emphasis?: string;
 }
 
 const PROMPT = (clusters: ClusterForSummary[]) => `You are the editor of Khabar, an India-first, trust-first news site. Each story below is a cluster of reports about what should be ONE news event, gathered from outlets, X (Twitter) posts and community sites.
@@ -20,6 +22,8 @@ const PROMPT = (clusters: ClusterForSummary[]) => `You are the editor of Khabar,
 For EACH story, write a JSON object with:
 - "id": the story id given.
 - "headline": a neutral, factual headline (max 14 words). Remove clickbait, sensationalism, questions and emotive words. State who did what. No outlet names.
+- "punchy_headline": a catchy, magazine-style version of the headline (max 10 words) that makes people want to read, but is still 100% accurate to the reports. No clickbait, no questions, no exaggeration, no invented facts.
+- "emphasis": the 1-2 key words from punchy_headline that carry the story (copied exactly as they appear in punchy_headline), comma-separated. They will be set in italics.
 - "category": one of ${JSON.stringify(CATEGORIES)}. Use "India" for Indian domestic news that is not clearly Business/Sports/Tech/Entertainment/Politics; "Politics" for elections, parties, government decisions.
 - "importance": 0-10. 9-10 = major national/global event (wars, disasters with deaths, major policy, election results); 6-8 = significant (big company or market moves, major court rulings, notable sports results); 3-5 = routine; 0-2 = trivia, celebrity gossip, listicles, horoscopes, deals/shopping.
 - "location": the most specific place the event happened ("Mumbai, Maharashtra", "Kerala", "Gaza", "United States") or null.
@@ -89,7 +93,8 @@ export async function summarizePending(opts: { maxClusters?: number; batchSize?:
           const cat = CATEGORIES.includes(s.category as (typeof CATEGORIES)[number]) ? s.category : "India";
           await sql`update clusters set headline = ${truncate(s.headline, 160)}, summary = ${sql.json(summary as never)},
             category = ${cat}, importance = ${Math.max(0, Math.min(10, Number(s.importance) || 4))},
-            location = ${s.location || null}, tags = ${(s.tags ?? []).slice(0, 4).map(String)},
+            location = ${s.location || null},
+            punchy_headline = ${s.punchy_headline ? truncate(String(s.punchy_headline), 120) : null}, emphasis = ${s.emphasis ? String(s.emphasis).slice(0, 60) : null}, tags = ${(s.tags ?? []).slice(0, 4).map(String)},
             summarized_count = ${c.items.length}, summarized_at = now()
             where id = ${c.id}`;
           summarized++;

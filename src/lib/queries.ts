@@ -4,6 +4,8 @@ import type { StorySummary } from "./types";
 export interface StoryCard {
   id: number;
   headline: string;
+  punchy_headline: string | null;
+  emphasis: string | null;
   original_headline: string;
   summary: StorySummary | null;
   category: string;
@@ -38,7 +40,7 @@ export async function getFeed(opts: { category?: string; q?: string; limit?: num
   const like = q ? `%${q.replace(/[%_]/g, "")}%` : null;
   const loc = location ? `%${location}%` : null;
   const rows = await sql<StoryCard[]>`
-    select c.id::int, c.headline, c.original_headline, c.summary, c.category, c.importance, c.location, c.tags,
+    select c.id::int, c.headline, c.punchy_headline, c.emphasis, c.original_headline, c.summary, c.category, c.importance, c.location, c.tags,
       c.first_seen, c.last_updated, c.item_count, c.source_count, c.x_count, c.social_count, c.credibility, c.image,
       ${RANK} as score,
       (select coalesce(json_agg(s), '[]') from (

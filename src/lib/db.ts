@@ -67,6 +67,8 @@ create table if not exists clusters (
   summary_model text
 );
 create index if not exists clusters_last_updated_idx on clusters(last_updated desc);
+alter table clusters add column if not exists punchy_headline text;
+alter table clusters add column if not exists emphasis text;
 
 create table if not exists ingest_runs (
   id bigserial primary key,
