@@ -113,7 +113,7 @@ export async function runIngest(trigger = "cron") {
     const imagesFound = await enrichImages(15, Date.now() + 6000).catch(() => 0);
 
     // 5) Summarise changed clusters within the remaining time budget
-    const budgetEnd = t0 + Number(process.env.INGEST_BUDGET_MS || 50000);
+    const budgetEnd = t0 + Number(process.env.INGEST_BUDGET_MS || 40000);
     const sum = await summarizePending({ deadline: budgetEnd });
 
     // 5b) Refresh the front page's "today in one line" (hourly, cheap)
