@@ -77,7 +77,8 @@ export function TodaySpecial({ line, weekday, dateLabel, events, births, holiday
             </button>
           </div>
 
-          <ul id="otd-panel" role="tabpanel" aria-labelledby={`otd-tab-${kind}`} aria-live="polite" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div id="otd-panel" role="tabpanel" aria-labelledby={`otd-tab-${kind}`}>
+          <ul aria-live="polite" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((it) => (
               <li key={`${kind}${it.text}`} className="wx-swap">
                 <button type="button" onClick={() => setOpen(it)}
@@ -91,6 +92,7 @@ export function TodaySpecial({ line, weekday, dateLabel, events, births, holiday
               </li>
             ))}
           </ul>
+          </div>
         </>
       )}
 
