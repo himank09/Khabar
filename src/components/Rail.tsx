@@ -31,9 +31,9 @@ export function Rail({ category, stories }: { category: string; stories: S[] }) 
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <article data-story data-speak={say(lead)} className="glow-card group overflow-hidden rounded-[28px] md:col-span-2 xl:row-span-2" style={trustEdge(lead)}>
-          <Link href={`/story/${lead.id}`} onClick={(e) => { morphFrom(e, lead.id); open(lead, 0); }} className="block">
-            <div className="relative">
-              <Visual src={lead.image} id={lead.id} category={lead.category} word={lead.emphasis} alt={lead.headline} data-vt-img className="sheen aspect-[16/9] w-full" />
+          <Link href={`/story/${lead.id}`} onClick={(e) => { morphFrom(e, lead.id); open(lead, 0); }} className="flex h-full flex-col">
+            <div className="relative xl:flex-1">
+              <Visual src={lead.image} id={lead.id} category={lead.category} word={lead.emphasis} alt={lead.headline} data-vt-img className="sheen aspect-[16/9] w-full xl:aspect-auto xl:h-full xl:min-h-[300px]" />
               <div className="absolute left-3 top-3 z-[2]"><TrustBadge c={lead} /></div>
             </div>
             <div className="space-y-2.5 p-5">
