@@ -3,9 +3,9 @@ import { verification } from "@/lib/verify";
 type Counts = { source_count: number; x_count: number; social_count: number; credibility: number };
 
 const LEVEL_STYLE = {
-  confirmed: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950/50 dark:text-emerald-300",
-  developing: "bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-950/40 dark:text-amber-300",
-  unverified: "bg-zinc-100 text-zinc-700 ring-zinc-500/20 dark:bg-zinc-800 dark:text-zinc-300",
+  confirmed: "bg-emerald-500/15 text-emerald-300 ring-emerald-400/30 backdrop-blur",
+  developing: "bg-amber-500/15 text-amber-300 ring-amber-400/30 backdrop-blur",
+  unverified: "bg-white/10 text-zinc-200 ring-white/15 backdrop-blur",
 };
 const DOT = { confirmed: "bg-emerald-500", developing: "bg-amber-500", unverified: "bg-zinc-400" };
 
@@ -25,14 +25,16 @@ export function VerifyMeter({ c }: { c: Counts }) {
   const steps = ["unverified", "developing", "confirmed"] as const;
   const idx = steps.indexOf(v.level);
   return (
-    <div className="rounded-2xl border border-line bg-card p-4">
+    <div className="glass rounded-3xl p-5">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted">Verification</span>
+        <span className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">Verification</span>
         <VerifyPill c={c} />
       </div>
       <div className="mt-3 grid grid-cols-3 gap-1.5">
         {steps.map((s, i) => (
-          <div key={s} className={`h-1.5 rounded-full ${i <= idx ? DOT[v.level] : "bg-line"}`} />
+          <div key={s} className="h-2 overflow-hidden rounded-full bg-white/10">
+            <div className={`h-full rounded-full ${DOT[v.level]}`} style={{ width: i <= idx ? "100%" : "0%", transition: `width .7s cubic-bezier(.2,.7,.2,1) ${i * 0.18}s`, boxShadow: i <= idx ? "0 0 12px currentColor" : undefined }} />
+          </div>
         ))}
       </div>
       <div className="mt-1.5 grid grid-cols-3 text-[10px] text-muted">
@@ -50,7 +52,7 @@ export function CoverageBar({ c, className = "" }: { c: Counts; className?: stri
   return (
     <div className={`flex h-1 w-full overflow-hidden rounded-full bg-line ${className}`} title={`${outlets} ${outlets === 1 ? "outlet" : "outlets"} · ${x} X ${x === 1 ? "post" : "posts"} · ${comm} community`}>
       <div className="bg-sky-500" style={{ width: `${(outlets / total) * 100}%` }} />
-      <div className="bg-fg" style={{ width: `${(x / total) * 100}%` }} />
+      <div className="bg-white" style={{ width: `${(x / total) * 100}%` }} />
       <div className="bg-orange-400" style={{ width: `${(comm / total) * 100}%` }} />
     </div>
   );
@@ -61,7 +63,7 @@ export function Favicon({ domain, size = 16 }: { domain: string; size?: number }
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`} alt="" width={size} height={size} loading="lazy"
-      className="rounded-full bg-white ring-2 ring-card" style={{ width: size, height: size }} />
+      className="rounded-full bg-white ring-2 ring-[#07060c]" style={{ width: size, height: size }} />
   );
 }
 
