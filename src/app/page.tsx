@@ -2,7 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { after } from "next/server";
 import { Feed } from "@/components/Feed";
-import { Tabs } from "@/components/Tabs";
+import { SectionNav } from "@/components/SectionNav";
+import { Listen } from "@/components/Listen";
+import { serverT } from "@/lib/i18n-server";
 import { Tracker } from "@/components/Tracker";
 import { StoryCard } from "@/components/StoryCard";
 import { Hero } from "@/components/Hero";
@@ -14,7 +16,7 @@ import { geoFromHeaders, IN_STATES } from "@/lib/geo";
 import { isStale, runIngest } from "@/lib/ingest";
 import { localHeadlines } from "@/lib/local";
 import { TABS } from "@/lib/tabs";
-import { RAIL_ORDER, theme, themeVars } from "@/lib/theme";
+import { RAIL_ORDER } from "@/lib/theme";
 import { sql } from "@/lib/db";
 import { timeAgo } from "@/lib/text";
 
@@ -29,9 +31,9 @@ async function mostRead(): Promise<S[]> {
 function SideBox({ title, children, dot }: { title: string; children: React.ReactNode; dot?: string }) {
   return (
     <section className="glass rounded-3xl p-5">
-      <h4 className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-muted">
+      <h2 className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[.2em] text-muted">
         {dot && <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${dot}`} />}{title}
-      </h4>
+      </h2>
       <div className="mt-1">{children}</div>
     </section>
   );
@@ -82,53 +84,60 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     }
     stories = stories.filter((s) => !hero.some((h) => h.id === s.id));
   }
-  const th = theme(tab);
+  const { t, lang } = await serverT();
+  const briefing = isFront ? [...hero, ...rails.map((r) => r.list[0])].filter(Boolean).slice(0, 8).map((s, k) => `${k + 1}. ${s.headline}. ${s.summary?.tldr ?? ""}`) : [];
 
   return (
-    <main className="mx-auto max-w-7xl space-y-10 px-4 pb-24 pt-4">
+    <div className="mx-auto grid max-w-[1440px] gap-6 px-4 pb-28 pt-4 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
+      <aside className="lg:sticky lg:top-[84px] lg:max-h-[calc(100dvh-100px)] lg:self-start lg:overflow-y-auto">
+        <SectionNav active={q ? "" : tab} />
+      </aside>
+    <main id="main" tabIndex={-1} className="min-w-0 space-y-12 outline-none">
       <Tracker />
       <ThemeSync cat={isFront ? hero[0]?.category ?? null : tab} />
 
       {isFront && (
         <>
           <Suspense fallback={<TodaySkeleton />}>
-            <TodayBand />
+            <TodayBand lang={lang.code} />
           </Suspense>
-          <Hero stories={hero} />
+          <section aria-labelledby="top-h" className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <h2 id="top-h" className="display text-3xl md:text-4xl">{t("tab.Top")}</h2>
+              <Listen parts={briefing} label={t("briefing")} />
+            </div>
+            <Hero stories={hero} />
+          </section>
           <Suspense fallback={<div className="skeleton h-36 rounded-3xl" />}>
             <Scores />
           </Suspense>
         </>
       )}
 
-      <div className="sticky top-[68px] z-30"><Tabs active={q ? "" : tab} /></div>
-
       {!isFront && !q && (
-        <section className="rise glass relative overflow-hidden rounded-[28px] p-7 md:p-10" style={themeVars(tab)}>
-          <div className="pointer-events-none absolute -right-10 -top-20 h-64 w-64 rounded-full opacity-50 blur-3xl" style={{ background: th.a }} />
-          <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full opacity-30 blur-3xl" style={{ background: th.b }} />
-          <p className="font-mono text-[10px] uppercase tracking-[.25em] text-muted">Section</p>
+        <section className="rise glass relative overflow-hidden rounded-[28px] p-7 md:p-10">
+          <p className="font-mono text-[10px] uppercase tracking-[.25em] text-muted">{t("sections")}</p>
           <h1 className="display mt-2 text-5xl md:text-7xl">
-            {tab === "For you" ? <>Made <em className="kw">for you</em></> : tab === "Near you" ? <>Near <em className="kw">{geo.city || state || "you"}</em></> : <>{th.label.split(" ")[0]} <em className="kw">{th.label.split(" ").slice(1).join(" ") || tab}</em></>}
+            {tab === "Near you" && (geo.city || state) ? <>{t("tab.Near you")} · <em className="kw">{geo.city || state}</em></> : <em className="kw">{t(`tab.${tab}`)}</em>}
           </h1>
-          <p className="mt-3 max-w-xl text-fg/70">{stories.length} stories, each one merged from every outlet that covered it.</p>
+          <p className="mt-3 max-w-xl text-fg/70">{stories.length} {t("stories")}</p>
         </section>
       )}
 
       {isFront && rails.length > 0 && (
-        <div className="space-y-12">
+        <div className="space-y-14">
           {rails.map((r) => <Rail key={r.cat} category={r.cat} stories={r.list} />)}
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
-        <div>
-          {isFront && <h2 className="display mb-5 text-[32px]">The full <em className="kw">feed</em><span className="ml-3 align-middle font-sans text-xs text-muted">ranked by importance, not clicks</span></h2>}
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <section aria-labelledby="feed-h">
+          <h2 id="feed-h" className={isFront ? "display mb-5 text-[32px]" : "sr-only"}>{t("fullFeed")}<span className="ml-3 align-middle font-sans text-xs text-muted">{t("rankedBy")}</span></h2>
           <Feed initial={stories} tab={tab} q={q} city={geo.city || state} updatedAt={run?.finished_at ? new Date(run.finished_at).toISOString() : null} />
-        </div>
-        <aside className="space-y-5 lg:sticky lg:top-[130px] lg:self-start">
+        </section>
+        <aside aria-label={t("mostRead")} className="space-y-5 xl:sticky xl:top-[84px] xl:self-start">
           {local.length > 0 && (
-            <SideBox title={`Live from ${geo.city || state}`}>
+            <SideBox title={`${t("tab.Near you")} · ${geo.city || state}`}>
               <ul className="divide-y divide-line">
                 {local.slice(0, 8).map((l) => (
                   <li key={l.url} className="py-2.5">
@@ -140,22 +149,23 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
             </SideBox>
           )}
           {developing.length > 0 && (
-            <SideBox title="Developing" dot="bg-amber-400">
+            <SideBox title={t("developing")} dot="bg-accent">
               <div className="divide-y divide-line">{developing.map((s, i) => <StoryCard key={s.id} s={s} variant="compact" pos={i} tab="developing" />)}</div>
             </SideBox>
           )}
           {popular.length > 0 && (
-            <SideBox title="Most read today">
+            <SideBox title={t("mostRead")}>
               <div className="divide-y divide-line">{popular.map((s, i) => <StoryCard key={s.id} s={s} variant="compact" pos={i} tab="popular" />)}</div>
             </SideBox>
           )}
           <section className="glass rounded-3xl p-5 text-xs leading-relaxed text-muted">
-            <p className="display text-xl text-fg">How <em className="kw">Khabar</em> works</p>
-            <p className="mt-2">Every 10 minutes I check 17 newsroom feeds, Google News (hundreds of outlets), 14 X accounts, Hacker News and Bluesky. Reports about the same event become one story, summarised by AI. The verification meter counts independent outlets, and every claim links to its source.</p>
-            <Link href="/ask" className="mt-3 inline-block font-semibold text-accent hover:underline">Ask the news →</Link>
+            <h2 className="display text-xl text-fg">{t("howWorks")}</h2>
+            <p className="mt-2">Every 30 minutes I check 17 newsroom feeds, Google News (hundreds of outlets), 14 X accounts, Hacker News and Bluesky. Reports about the same event become one story, summarised by AI. The verification meter counts independent outlets, and every claim links to its source.</p>
+            <Link href="/ask" className="mt-3 inline-block font-semibold text-accent hover:underline">{t("askTheNews")} →</Link>
           </section>
         </aside>
       </div>
     </main>
+    </div>
   );
 }

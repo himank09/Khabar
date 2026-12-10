@@ -31,7 +31,7 @@ async function retrieve(question: string, k = 8): Promise<StoryCard[]> {
   return ids.map((id) => stories.find((s) => s.id === id)).filter(Boolean) as StoryCard[];
 }
 
-export async function askNews(question: string, history: { role: "user" | "assistant"; content: string }[] = []): Promise<AskResult> {
+export async function askNews(question: string, history: { role: "user" | "assistant"; content: string }[] = [], langName = "English"): Promise<AskResult> {
   const stories = await retrieve(question + " " + history.filter((h) => h.role === "user").slice(-1).map((h) => h.content).join(" "));
   const citations = stories.map((s, i) => ({ n: i + 1, id: s.id, headline: s.headline, sources: s.sources.slice(0, 4).map((x) => x.name) }));
   if (!stories.length) return { answer: "I couldn't find anything about that in the last 72 hours of news Khabar has collected. Try different words, or ask about a broader topic.", citations: [], mode: "retrieval" };
@@ -45,7 +45,7 @@ ${sm ? `TLDR: ${sm.tldr}\nFacts: ${sm.what_we_know.join(" | ")}${sm.unclear.leng
 Sources: ${s.sources.slice(0, 5).map((x) => x.name).join(", ")}`;
   }).join("\n\n");
   const convo = history.slice(-4).map((h) => `${h.role === "user" ? "User" : "Khabar"}: ${h.content.slice(0, 600)}`).join("\n");
-  const prompt = `You are Khabar's news assistant. Answer the user's question using ONLY the numbered news stories below (collected from news outlets and X in the last 72 hours). Current time: ${new Date().toISOString()} (readers are mostly in India, IST).
+  const prompt = `You are Khabar's news assistant. Answer the user's question using ONLY the numbered news stories below (collected from news outlets and X in the last 72 hours). Current time: ${new Date().toISOString()} (readers are mostly in India, IST). Write the answer in ${langName}.
 
 Rules:
 - Cite every factual sentence with the story number in square brackets, like [2] or [1][3].

@@ -103,6 +103,15 @@ create table if not exists events (
 create index if not exists events_ts_idx on events(ts desc);
 create index if not exists events_type_ts_idx on events(type, ts desc);
 
+create table if not exists translations (
+  cluster_id bigint not null,
+  lang text not null,
+  summarized_count integer not null default 0,
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (cluster_id, lang)
+);
+
 create table if not exists kv_cache (
   key text primary key,
   value jsonb not null,

@@ -10,7 +10,7 @@ function hash(s: string) {
  * Deterministic generative cover for stories without a photo: a category-coloured gradient mesh,
  * soft orbs, a big category glyph and the story's key word typeset large. Same story → same art.
  */
-export function CoverArt({ id, category, word, className = "" }: { id: number; category: string; word?: string | null; className?: string }) {
+export function CoverArt({ id, category, word, label: alt, className = "" }: { id: number; category: string; word?: string | null; label?: string; className?: string }) {
   const t = theme(category);
   const h = hash(`${id}:${category}`);
   const r = (n: number, min: number, max: number) => min + (((h >> n) & 255) / 255) * (max - min);
@@ -18,14 +18,14 @@ export function CoverArt({ id, category, word, className = "" }: { id: number; c
   const label = (word || category).split(/[,|]/)[0].trim().slice(0, 18);
   const size = label.length > 12 ? 44 : label.length > 8 ? 56 : 72;
   return (
-    <svg viewBox="0 0 400 240" preserveAspectRatio="xMinYMax slice" className={className} role="img" aria-label={`${category} cover`}>
+    <svg viewBox="0 0 400 240" preserveAspectRatio="xMinYMax slice" className={className} {...(alt ? { role: "img", "aria-label": alt } : { "aria-hidden": true })}>
       <defs>
         <radialGradient id={`${gid}a`} cx={`${r(0, 10, 50)}%`} cy={`${r(4, 10, 60)}%`} r="75%">
-          <stop offset="0" stopColor={t.a} stopOpacity=".95" />
+          <stop offset="0" stopColor={t.a} stopOpacity=".55" />
           <stop offset="1" stopColor={t.a} stopOpacity="0" />
         </radialGradient>
         <radialGradient id={`${gid}b`} cx={`${r(8, 55, 95)}%`} cy={`${r(12, 40, 95)}%`} r="70%">
-          <stop offset="0" stopColor={t.b} stopOpacity=".85" />
+          <stop offset="0" stopColor="#f3efe6" stopOpacity=".12" />
           <stop offset="1" stopColor={t.b} stopOpacity="0" />
         </radialGradient>
         <linearGradient id={`${gid}t`} x1="0" x2="1">
@@ -36,7 +36,7 @@ export function CoverArt({ id, category, word, className = "" }: { id: number; c
           <path d="M0 7h14" stroke="#fff" strokeOpacity=".05" strokeWidth="1" />
         </pattern>
       </defs>
-      <rect width="400" height="240" fill="#0b0914" />
+      <rect width="400" height="240" fill="#141210" />
       <rect width="400" height="240" fill={`url(#${gid}a)`} />
       <rect width="400" height="240" fill={`url(#${gid}b)`} />
       <rect width="400" height="240" fill={`url(#${gid}p)`} />

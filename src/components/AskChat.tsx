@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { track } from "@/lib/client";
+import { useT } from "./I18n";
 
 interface Msg { role: "user" | "assistant"; content: string; citations?: { n: number; id: number; headline: string; sources: string[] }[] }
 
@@ -19,7 +20,7 @@ function Rich({ text, cites }: { text: string; cites: Msg["citations"] }) {
         const c = cites?.find((c) => c.n === Number(m[1]));
         return c ? (
           <Link key={`${key}-${i}`} href={`/story/${c.id}`} title={c.headline}
-            className="mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-soft px-1 align-text-top text-[11px] font-semibold text-accent hover:bg-accent hover:text-[#07060c]">{m[1]}</Link>
+            className="mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-soft px-1 align-text-top text-[11px] font-semibold text-accent hover:bg-accent hover:text-[#0c0b0a]">{m[1]}</Link>
         ) : <Fragment key={`${key}-${i}`} />;
       }
       return <Fragment key={`${key}-${i}`}>{part}</Fragment>;
@@ -37,6 +38,7 @@ export function AskChat() {
   const params = useSearchParams();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
@@ -70,7 +72,7 @@ export function AskChat() {
       {!msgs.length && (
         <div className="rise my-auto space-y-6 py-10 text-center">
           <div>
-            <h1 className="display text-6xl md:text-7xl">Ask the <em className="kw">news</em></h1>
+            <h1 className="display text-6xl md:text-7xl"><em className="kw">{t("askTheNews")}</em></h1>
             <p className="mt-2 text-muted">Answers come only from stories Khabar collected in the last 72 hours, and each claim is cited.</p>
           </div>
           <div className="flex flex-wrap justify-center gap-2">
@@ -78,16 +80,16 @@ export function AskChat() {
           </div>
         </div>
       )}
-      <div className="flex-1 space-y-6 py-4">
+      <div className="flex-1 space-y-6 py-4" aria-live="polite" aria-busy={busy}>
         {msgs.map((m, i) => m.role === "user" ? (
-          <div key={i} className="rise flex justify-end"><div className="max-w-[85%] rounded-3xl rounded-br-md bg-accent px-4 py-2.5 font-medium text-[#07060c]">{m.content}</div></div>
+          <div key={i} className="rise flex justify-end"><div className="max-w-[85%] rounded-3xl rounded-br-md bg-accent px-4 py-2.5 font-medium text-[#0c0b0a]">{m.content}</div></div>
         ) : (
           <div key={i} className="rise space-y-3">
             <Rich text={m.content} cites={m.citations} />
             {!!m.citations?.length && (
-              <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {m.citations.map((c) => (
-                  <Link key={c.n} href={`/story/${c.id}`} className="glass glow-card w-64 shrink-0 rounded-2xl p-3.5 text-sm">
+                  <Link key={c.n} href={`/story/${c.id}`} className="glass glow-card rounded-2xl p-3.5 text-sm">
                     <span className="text-xs font-semibold text-accent">[{c.n}]</span> <span className="line-clamp-2 leading-snug">{c.headline}</span>
                     <div className="mt-1 truncate text-xs text-muted">{c.sources.join(", ")}</div>
                   </Link>
@@ -101,8 +103,9 @@ export function AskChat() {
       </div>
       <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="sticky bottom-4 mt-4">
         <div className="glass-strong flex items-center gap-2 rounded-full p-1.5 pl-5 shadow-[0_20px_60px_-20px_rgba(0,0,0,.8)] focus-within:border-accent/60">
-          <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask about any story…" className="h-10 flex-1 bg-transparent outline-none" autoFocus />
-          <button disabled={busy || !input.trim()} className="h-10 rounded-full bg-accent px-5 text-sm font-semibold text-[#07060c] shadow-[0_0_24px_-6px_var(--accent)] transition disabled:opacity-40">Ask</button>
+          <label htmlFor="ask-input" className="sr-only">{t("askTheNews")}</label>
+          <input id="ask-input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask about any story…" className="h-10 flex-1 bg-transparent outline-none" autoFocus />
+          <button disabled={busy || !input.trim()} className="h-10 rounded-full bg-accent px-5 text-sm font-semibold text-[#0c0b0a] shadow-[0_0_24px_-6px_var(--accent)] transition disabled:opacity-40">{t("ask")}</button>
         </div>
       </form>
     </div>

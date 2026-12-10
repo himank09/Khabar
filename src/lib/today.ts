@@ -6,8 +6,13 @@ import { getFeed } from "./queries";
 
 /* ---------------------------------------------------------------- weather */
 
+export type WeatherKind = "clear" | "partly" | "cloudy" | "fog" | "rain" | "storm" | "snow";
+
 export interface Weather {
   place: string;
+  lat: number;
+  lon: number;
+  tz: string;
   temp: number;
   feels: number;
   code: number;
@@ -16,13 +21,22 @@ export interface Weather {
   lo: number;
   humidity: number;
   wind: number;
+  windDir: number;
+  uv: number;
+  rainChance: number;
+  sunrise: string;
+  sunset: string;
   aqi: number | null;
+  pm25: number | null;
+  pm10: number | null;
   label: string;
   kind: WeatherKind;
+  hourly: { time: string; temp: number; kind: WeatherKind; isDay: boolean; rain: number }[];
+  daily: { date: string; hi: number; lo: number; kind: WeatherKind; rain: number }[];
+  tip: string;
 }
-export type WeatherKind = "clear" | "partly" | "cloudy" | "fog" | "rain" | "storm" | "snow";
 
-function wmo(code: number): { label: string; kind: WeatherKind } {
+export function wmo(code: number): { label: string; kind: WeatherKind } {
   if (code === 0) return { label: "Clear", kind: "clear" };
   if (code <= 2) return { label: "Partly cloudy", kind: "partly" };
   if (code === 3) return { label: "Overcast", kind: "cloudy" };
@@ -45,41 +59,73 @@ export async function visitorPlace() {
   return { lat: 28.61, lon: 77.21, place: "New Delhi" };
 }
 
-export async function getWeather(): Promise<Weather | null> {
-  const { lat, lon, place } = await visitorPlace();
-  const key = `wx:${lat.toFixed(1)},${lon.toFixed(1)}`;
-  return cached<Weather>(key, 15 * 60e3, async () => {
+function weatherTip(w: Pick<Weather, "temp" | "feels" | "uv" | "aqi" | "rainChance" | "wind" | "kind" | "hi" | "lo">): string {
+  if (w.aqi != null && w.aqi > 200) return "Air is very poor: keep windows shut and wear an N95 if you head out.";
+  if (w.kind === "storm") return "Thunderstorms around: stay indoors when you hear thunder.";
+  if (w.rainChance >= 60 || w.kind === "rain") return "Carry an umbrella; rain is likely today.";
+  if (w.aqi != null && w.aqi > 150) return "Unhealthy air: skip the outdoor run and mask up outside.";
+  if (w.feels >= 38) return "Very hot: drink water often and avoid the afternoon sun.";
+  if (w.uv >= 8) return "UV is very high around noon: sunscreen, sunglasses and shade.";
+  if (w.lo <= 5) return "Cold night ahead: layer up before you head out.";
+  if (w.kind === "fog") return "Fog cuts visibility: drive slow and use low beams.";
+  if (w.wind >= 35) return "Gusty winds: secure loose things on balconies.";
+  if (w.aqi != null && w.aqi > 100) return "Air is so-so: sensitive groups should limit long outdoor effort.";
+  return "A good day to be outside.";
+}
+
+/** Full conditions for any point on earth, from Open-Meteo (no key). Cached 10 min per ~10 km cell. */
+export async function getWeatherAt(lat: number, lon: number, place: string): Promise<Weather | null> {
+  const key = `wx2:${lat.toFixed(1)},${lon.toFixed(1)}`;
+  const v = await cached<Omit<Weather, "place">>(key, 10 * 60e3, async () => {
     const [w, a] = await Promise.all([
       getJson<{
-        current: { temperature_2m: number; apparent_temperature: number; weather_code: number; is_day: number; relative_humidity_2m: number; wind_speed_10m: number };
-        daily: { temperature_2m_max: number[]; temperature_2m_min: number[] };
-      }>(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`),
-      getJson<{ current: { us_aqi: number } }>(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi`).catch(() => null),
+        timezone: string; utc_offset_seconds: number;
+        current: { time: string; temperature_2m: number; apparent_temperature: number; weather_code: number; is_day: number; relative_humidity_2m: number; wind_speed_10m: number; wind_direction_10m: number; uv_index?: number };
+        hourly: { time: string[]; temperature_2m: number[]; weather_code: number[]; is_day: number[]; precipitation_probability: number[] };
+        daily: { time: string[]; temperature_2m_max: number[]; temperature_2m_min: number[]; weather_code: number[]; sunrise: string[]; sunset: string[]; uv_index_max: number[]; precipitation_probability_max: number[] };
+      }>(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,wind_direction_10m,uv_index&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,uv_index_max,precipitation_probability_max&timezone=auto&forecast_days=6`),
+      getJson<{ current: { us_aqi: number; pm2_5: number; pm10: number } }>(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,pm2_5,pm10`).catch(() => null),
     ]);
     const c = w.current;
-    return {
-      place,
-      temp: Math.round(c.temperature_2m),
-      feels: Math.round(c.apparent_temperature),
-      code: c.weather_code,
-      isDay: c.is_day === 1,
-      hi: Math.round(w.daily.temperature_2m_max[0]),
-      lo: Math.round(w.daily.temperature_2m_min[0]),
-      humidity: Math.round(c.relative_humidity_2m),
-      wind: Math.round(c.wind_speed_10m),
+    const nowIdx = Math.max(0, w.hourly.time.findIndex((t) => t >= c.time.slice(0, 13)));
+    const hourly = w.hourly.time.slice(nowIdx, nowIdx + 12).map((t, i) => {
+      const j = nowIdx + i;
+      return { time: t, temp: Math.round(w.hourly.temperature_2m[j]), kind: wmo(w.hourly.weather_code[j]).kind, isDay: w.hourly.is_day[j] === 1, rain: w.hourly.precipitation_probability[j] ?? 0 };
+    });
+    const daily = w.daily.time.slice(1, 6).map((d, i) => ({
+      date: d, hi: Math.round(w.daily.temperature_2m_max[i + 1]), lo: Math.round(w.daily.temperature_2m_min[i + 1]),
+      kind: wmo(w.daily.weather_code[i + 1]).kind, rain: w.daily.precipitation_probability_max[i + 1] ?? 0,
+    }));
+    const base = {
+      lat, lon, tz: w.timezone,
+      temp: Math.round(c.temperature_2m), feels: Math.round(c.apparent_temperature), code: c.weather_code, isDay: c.is_day === 1,
+      hi: Math.round(w.daily.temperature_2m_max[0]), lo: Math.round(w.daily.temperature_2m_min[0]),
+      humidity: Math.round(c.relative_humidity_2m), wind: Math.round(c.wind_speed_10m), windDir: Math.round(c.wind_direction_10m),
+      uv: Math.round((c.uv_index ?? w.daily.uv_index_max[0] ?? 0) * 10) / 10,
+      rainChance: w.daily.precipitation_probability_max[0] ?? 0,
+      sunrise: w.daily.sunrise[0], sunset: w.daily.sunset[0],
       aqi: a?.current?.us_aqi != null ? Math.round(a.current.us_aqi) : null,
-      ...wmo(c.weather_code),
+      pm25: a?.current?.pm2_5 != null ? Math.round(a.current.pm2_5) : null,
+      pm10: a?.current?.pm10 != null ? Math.round(a.current.pm10) : null,
+      ...wmo(c.weather_code), hourly, daily,
     };
+    return { ...base, tip: weatherTip(base) };
   });
+  return v ? { ...v, place } : null;
+}
+
+export async function getWeather(): Promise<Weather | null> {
+  const { lat, lon, place } = await visitorPlace();
+  return getWeatherAt(lat, lon, place);
 }
 
 export function aqiLabel(aqi: number) {
-  if (aqi <= 50) return { label: "Good", color: "#4ade80" };
-  if (aqi <= 100) return { label: "Moderate", color: "#facc15" };
-  if (aqi <= 150) return { label: "Unhealthy for some", color: "#fb923c" };
-  if (aqi <= 200) return { label: "Unhealthy", color: "#f87171" };
-  if (aqi <= 300) return { label: "Very unhealthy", color: "#c084fc" };
-  return { label: "Hazardous", color: "#e11d48" };
+  if (aqi <= 50) return { label: "Good", color: "#9fd8b0" };
+  if (aqi <= 100) return { label: "Moderate", color: "#e0c97a" };
+  if (aqi <= 150) return { label: "Unhealthy for some", color: "#e0a458" };
+  if (aqi <= 200) return { label: "Unhealthy", color: "#e8907c" };
+  if (aqi <= 300) return { label: "Very unhealthy", color: "#d0839c" };
+  return { label: "Hazardous", color: "#c25b5b" };
 }
 
 /* ---------------------------------------------------------------- markets */
@@ -204,11 +250,15 @@ export async function getScores(): Promise<Match[]> {
 
 /* ---------------------------------------------------------------- today */
 
+export interface OtdItem { year: number | null; text: string; title: string | null; extract: string | null; image: string | null; url: string | null }
 export interface TodayInfo {
   dateLabel: string;
   weekday: string;
   observances: string[];
   onThisDay: { year: number; text: string }[];
+  events: OtdItem[];
+  births: OtdItem[];
+  holidays: OtdItem[];
 }
 
 export function istNow() {
@@ -217,22 +267,51 @@ export function istNow() {
   return ist;
 }
 
+type WikiPage = { title?: string; normalizedtitle?: string; extract?: string; thumbnail?: { source: string; width: number }; originalimage?: { source: string; width: number }; content_urls?: { desktop?: { page?: string } } };
+type WikiEntry = { year?: number; text: string; pages?: WikiPage[] };
+
+function toItem(e: WikiEntry): OtdItem {
+  // The first page that has a picture is usually the subject; fall back to the first page for the blurb.
+  const withImg = e.pages?.find((p) => p.thumbnail?.source);
+  const p = withImg ?? e.pages?.[0];
+  const thumb = withImg?.thumbnail?.source ?? null;
+  return {
+    year: e.year ?? null,
+    text: e.text.split("\n")[0].trim(),
+    title: p?.normalizedtitle ?? p?.title?.replace(/_/g, " ") ?? null,
+    extract: p?.extract ? p.extract.slice(0, 420) : null,
+    image: thumb,
+    url: p?.content_urls?.desktop?.page ?? null,
+  };
+}
+
 export async function getToday(): Promise<TodayInfo> {
   const d = istNow();
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");
   const dateLabel = d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
   const weekday = d.toLocaleDateString("en-IN", { weekday: "long" });
-  const otd = await cached<Omit<TodayInfo, "dateLabel" | "weekday">>(`otd:${mm}${dd}`, 12 * 3600e3, async () => {
-    const j = await getJson<{ holidays?: { text: string }[]; selected?: { year: number; text: string }[]; events?: { year: number; text: string }[] }>(
+  const otd = await cached<Omit<TodayInfo, "dateLabel" | "weekday">>(`otd2:${mm}${dd}`, 12 * 3600e3, async () => {
+    const j = await getJson<{ holidays?: WikiEntry[]; selected?: WikiEntry[]; events?: WikiEntry[]; births?: WikiEntry[] }>(
       `https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/all/${mm}/${dd}`, { timeoutMs: 8000 });
-    const observances = (j.holidays ?? []).map((h) => h.text.split("\n")[0].trim()).filter((t) => t.length < 70 && !/^(Christian|Eastern Orthodox|Feast)/i.test(t)).slice(0, 4);
+    const holidaysAll = (j.holidays ?? []).filter((h) => !/^(Christian|Eastern Orthodox|Feast)/i.test(h.text));
+    const observances = holidaysAll.map((h) => h.text.split("\n")[0].trim()).filter((t) => t.length < 70).slice(0, 4);
     const pool = [...(j.selected ?? []), ...(j.events ?? [])];
     const indian = pool.filter((e) => /India|Indian|Delhi|Mumbai|Bombay|Calcutta|Kolkata|Gandhi|Nehru/i.test(e.text));
     const pick = [...indian.slice(0, 1), ...(j.selected ?? [])].filter((e, i, a) => a.findIndex((x) => x.text === e.text) === i).slice(0, 3);
-    return { observances, onThisDay: pick.map((e) => ({ year: e.year, text: e.text })) };
+    const dedupe = (a: WikiEntry[]) => a.filter((e, i) => a.findIndex((x) => x.text === e.text) === i);
+    // Prefer entries with pictures, keep India-related ones near the top.
+    const score = (e: WikiEntry) => (e.pages?.some((p) => p.thumbnail) ? 0 : 2) + (/India|Indian/i.test(e.text) ? -1 : 0);
+    const events = dedupe([...indian, ...pool]).sort((a, b) => score(a) - score(b)).slice(0, 18).map(toItem);
+    const births = (j.births ?? []).filter((b) => b.pages?.some((p) => p.thumbnail)).sort((a, b) => Number(/India|Indian/i.test(b.text)) - Number(/India|Indian/i.test(a.text))).slice(0, 18).map(toItem);
+    const holidays = holidaysAll.slice(0, 12).map(toItem);
+    return { observances, onThisDay: pick.map((e) => ({ year: e.year ?? 0, text: e.text })), events, births, holidays };
   });
-  return { dateLabel, weekday, observances: otd?.observances ?? [], onThisDay: otd?.onThisDay ?? [] };
+  return {
+    dateLabel, weekday,
+    observances: otd?.observances ?? [], onThisDay: otd?.onThisDay ?? [],
+    events: otd?.events ?? [], births: otd?.births ?? [], holidays: otd?.holidays ?? [],
+  };
 }
 
 /** The page only reads the cached line, so rendering never waits on the LLM. */

@@ -1,21 +1,38 @@
 @import "tailwindcss";
 
-/* Khabar v2: dark-first, cinematic. Category colour arrives through --c-a / --c-b / --c-ink. */
+/* Khabar v3: one editorial palette. Ink background, ivory text, a single amber accent. */
 :root {
-  --bg: #07060c;
-  --bg-2: #0d0b16;
-  --fg: #f4f2ff;
-  --muted: #9a96ad;
-  --card: rgba(255, 255, 255, 0.045);
-  --card-solid: #12101c;
-  --line: rgba(255, 255, 255, 0.09);
-  --accent: #c6ff3d;
-  --accent-soft: rgba(198, 255, 61, 0.12);
-  --c-a: #c6ff3d;
-  --c-b: #22d3ee;
-  --c-ink: #d9ff7a;
+  --bg: #0c0b0a;
+  --bg-2: #14120f;
+  --fg: #f3efe6;
+  --muted: #a8a196;
+  --card: rgba(243, 239, 230, 0.04);
+  --card-solid: #171512;
+  --line: rgba(243, 239, 230, 0.1);
+  --accent: #e0a458;
+  --accent-soft: rgba(224, 164, 88, 0.12);
+  --c-a: #e0a458;
+  --c-b: #f0c58a;
+  --c-ink: #ecb877;
+  --fs: 1;
+  --lh: 1.6;
+  /* per-character fallback for Indian and world scripts (each font loads only when its script is used) */
+  --scripts: var(--font-deva), var(--font-beng), var(--font-taml), var(--font-telu), var(--font-gujr), var(--font-knda), var(--font-mlym), var(--font-guru), var(--font-arab), var(--font-hans), var(--font-jpan);
   color-scheme: dark;
 }
+html { font-size: calc(16px * var(--fs)); }
+
+/* accessibility modes (set as classes on <html> by the accessibility panel) */
+html.a11y-contrast { --bg: #000; --bg-2: #000; --fg: #fff; --muted: #e6e6e6; --line: rgba(255,255,255,.45); --card: rgba(255,255,255,.06); --accent: #ffc36b; --c-a: #ffc36b; --c-b: #ffd89a; --c-ink: #ffc36b; }
+html.a11y-contrast .liquid, html.a11y-contrast body::after { display: none; }
+html.a11y-contrast img { filter: none !important; }
+html.a11y-dyslexia body, html.a11y-dyslexia .display, html.a11y-dyslexia .kw, html.a11y-dyslexia .kw-solid { font-family: var(--font-a11y), var(--font-geist), sans-serif !important; font-style: normal !important; letter-spacing: .02em; word-spacing: .08em; }
+html.a11y-spacing p, html.a11y-spacing li { line-height: 2 !important; letter-spacing: .02em; }
+html.a11y-motion *, html.a11y-motion *::before, html.a11y-motion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--accent); color: #0c0b0a; padding: 10px 16px; border-radius: 9999px; font-weight: 600; transition: top .2s; }
+.skip-link:focus { top: 12px; }
+.sr-only-focusable:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 @theme inline {
   --color-bg: var(--bg);
@@ -30,8 +47,8 @@
   --color-ca: var(--c-a);
   --color-cb: var(--c-b);
   --color-cink: var(--c-ink);
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-serif: var(--font-display), "Iowan Old Style", Georgia, serif;
+  --font-sans: var(--font-geist), var(--scripts), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-display), var(--scripts), "Iowan Old Style", Georgia, serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
@@ -44,11 +61,11 @@ body {
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
-::selection { background: var(--accent); color: #07060c; }
+::selection { background: var(--accent); color: #0c0b0a; }
 
 /* film grain over everything, very subtle */
 body::after {
-  content: ""; position: fixed; inset: -50%; z-index: 60; pointer-events: none; opacity: .05;
+  content: ""; position: fixed; inset: -50%; z-index: 60; pointer-events: none; opacity: .035;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   animation: grain 1.2s steps(6) infinite;
 }
@@ -58,21 +75,20 @@ body::after {
 .no-scrollbar { scrollbar-width: none; }
 
 /* glass surfaces */
-.glass { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border: 1px solid var(--line); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
-.glass-strong { background: rgba(10, 9, 18, .9); border: 1px solid var(--line); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); }
+.glass { background: linear-gradient(180deg, rgba(243,239,230,.055), rgba(243,239,230,.02)); border: 1px solid var(--line); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
+.glass-strong { background: rgba(12, 11, 10, .92); border: 1px solid var(--line); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); }
 
 /* italic key word in headlines: display serif + category gradient */
-.kw { font-family: var(--font-display); font-style: italic; font-weight: 400; letter-spacing: -0.01em; padding-right: .08em;
-  background: linear-gradient(100deg, var(--c-a), var(--c-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.kw-solid { font-family: var(--font-display); font-style: italic; font-weight: 400; color: var(--c-ink); }
-.display { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.02em; }
+.kw { font-family: var(--font-display), var(--scripts), serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; padding-right: .06em; color: var(--accent); }
+.kw-solid { font-family: var(--font-display), var(--scripts), serif; font-style: italic; font-weight: 400; color: var(--c-ink); }
+.display { font-family: var(--font-display), var(--scripts), serif; font-weight: 400; letter-spacing: -0.02em; }
 
 /* liquid background blobs */
 .liquid { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: radial-gradient(120% 80% at 50% -10%, var(--bg-2), var(--bg) 60%); }
-.liquid i { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .30; mix-blend-mode: screen; transition: background-color 1.2s ease; will-change: transform; }
+.liquid i { position: absolute; border-radius: 50%; filter: blur(110px); opacity: .10; will-change: transform; }
 .liquid i:nth-child(1) { width: 46vmax; height: 46vmax; left: -12vmax; top: -14vmax; background: var(--c-a); animation: blob1 26s ease-in-out infinite alternate; }
-.liquid i:nth-child(2) { width: 40vmax; height: 40vmax; right: -14vmax; top: 10vh; background: var(--c-b); animation: blob2 32s ease-in-out infinite alternate; opacity: .2; }
-.liquid i:nth-child(3) { width: 34vmax; height: 34vmax; left: 30vw; bottom: -18vmax; background: #6d28d9; animation: blob3 38s ease-in-out infinite alternate; opacity: .18; }
+.liquid i:nth-child(2) { width: 40vmax; height: 40vmax; right: -14vmax; top: 10vh; background: var(--c-a); animation: blob2 32s ease-in-out infinite alternate; opacity: .06; }
+.liquid i:nth-child(3) { width: 34vmax; height: 34vmax; left: 30vw; bottom: -18vmax; background: #f3efe6; animation: blob3 38s ease-in-out infinite alternate; opacity: .03; }
 @keyframes blob1 { to { transform: translate(18vw, 22vh) scale(1.15) } }
 @keyframes blob2 { to { transform: translate(-22vw, 30vh) scale(.9) } }
 @keyframes blob3 { to { transform: translate(-16vw, -30vh) scale(1.2) } }
@@ -89,10 +105,12 @@ body::after {
 
 @keyframes rise { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
 .rise { animation: rise .6s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes swap { from { opacity: 0; transform: translateY(6px) scale(.99) } to { opacity: 1; transform: none } }
+.wx-swap { animation: swap .45s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes shimmer { 0% { background-position: -400px 0 } 100% { background-position: 400px 0 } }
 .skeleton { background: linear-gradient(90deg, rgba(255,255,255,.04) 0px, rgba(255,255,255,.09) 80px, rgba(255,255,255,.04) 160px); background-size: 800px 100%; animation: shimmer 1.2s infinite linear; border-radius: 12px; }
-@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 92, .7) } 100% { box-shadow: 0 0 0 8px rgba(255, 59, 92, 0) } }
-.live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 9999px; background: #ff3b5c; animation: pulse-ring 1.4s ease-out infinite; }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(224, 164, 88, .7) } 100% { box-shadow: 0 0 0 8px rgba(224, 164, 88, 0) } }
+.live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 9999px; background: var(--accent); animation: pulse-ring 1.4s ease-out infinite; }
 
 /* scroll-driven reveal where supported */
 @supports (animation-timeline: view()) {
@@ -101,7 +119,7 @@ body::after {
 
 /* cards glow in their category colour */
 .glow-card { position: relative; transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s ease, border-color .35s ease; }
-.glow-card:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--c-a) 45%, transparent); box-shadow: 0 18px 50px -18px color-mix(in srgb, var(--c-a) 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--c-a) 18%, transparent); }
+.glow-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--accent) 40%, transparent); box-shadow: 0 18px 40px -22px rgba(0,0,0,.9); }
 
 /* weather icon motion */
 @keyframes spin-slow { to { transform: rotate(360deg) } }
@@ -118,3 +136,11 @@ body::after {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
   .glow-card:hover { transform: none; }
 }
+
+/* Urdu reads best in Nastaliq, with more line height */
+html[lang="ur"] body { font-family: var(--font-urdu), var(--font-arab), var(--font-geist), sans-serif; }
+html[lang="ur"] p, html[lang="ur"] li { line-height: 2.1; }
+/* Scripts without italics: keep the key word in the accent colour but upright */
+html:not([lang="en"]):not([lang="es"]):not([lang="fr"]):not([lang="de"]) .kw { font-style: normal; }
+/* Letter-spacing breaks joined scripts (Devanagari, Bengali, Arabic…): only Latin, Cyrillic-free langs keep tracking */
+html:not([lang="en"]):not([lang="es"]):not([lang="fr"]):not([lang="de"]) [class*="tracking-"] { letter-spacing: normal !important; }

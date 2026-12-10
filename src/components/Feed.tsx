@@ -69,9 +69,10 @@ export function Feed({ initial, tab, q, city, updatedAt }: { initial: S[]; tab: 
 
   return (
     <div className="space-y-4">
+      <p className="sr-only" aria-live="polite">{fresh > 0 ? `${fresh} new ${fresh === 1 ? "story" : "stories"}` : ""}</p>
       {fresh > 0 && (
         <button onClick={() => { setFresh(0); router.refresh(); track({ type: "refresh_pill" }); }}
-          className="rise sticky top-[76px] z-30 mx-auto block rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-[#07060c] shadow-[0_0_30px_-6px_var(--accent)]">
+          className="rise sticky top-[76px] z-30 mx-auto block rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-[#0c0b0a] shadow-[0_0_30px_-6px_var(--accent)]">
           ↑ {fresh} new {fresh === 1 ? "story" : "stories"}
         </button>
       )}
@@ -82,12 +83,12 @@ export function Feed({ initial, tab, q, city, updatedAt }: { initial: S[]; tab: 
           <b className="text-fg">For you learns as you read.</b> No sign-in: we note which topics you spend time on, only in this browser. Use the ··· menu on any story to see less of a topic.
         </div>
       )}
-      {!stories.length && <div className="glass rounded-3xl p-10 text-center text-muted">No stories here yet. Fresh news is pulled every 10 minutes.</div>}
+      {!stories.length && <div className="glass rounded-3xl p-10 text-center text-muted">No stories here yet. Fresh news is pulled every 30 minutes.</div>}
       {lead && <StoryCard s={lead} variant="lead" pos={0} tab={tab} onHide={(id) => setHidden((h) => [...h, id])} />}
       <div className="grid gap-3">
         {rest.map((s, i) => <StoryCard key={s.id} s={s} pos={i + 1} tab={tab} onHide={(id) => setHidden((h) => [...h, id])} />)}
       </div>
-      {updatedAt && <p className="pt-4 text-center text-xs text-muted" suppressHydrationWarning>Updated {new Date(updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · sources checked every 10 minutes</p>}
+      {updatedAt && <p className="pt-4 text-center text-xs text-muted" suppressHydrationWarning>Updated {new Date(updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · sources checked every 30 minutes</p>}
     </div>
   );
 }

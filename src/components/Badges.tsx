@@ -1,21 +1,37 @@
+"use client";
 import { verification } from "@/lib/verify";
+import { useT } from "./I18n";
 
-type Counts = { source_count: number; x_count: number; social_count: number; credibility: number };
+type Counts = { source_count: number; x_count: number; social_count: number; credibility: number; trust?: import("@/lib/trust/engine").TrustResult | null };
 
 const LEVEL_STYLE = {
-  confirmed: "bg-emerald-500/15 text-emerald-300 ring-emerald-400/30 backdrop-blur",
-  developing: "bg-amber-500/15 text-amber-300 ring-amber-400/30 backdrop-blur",
-  unverified: "bg-white/10 text-zinc-200 ring-white/15 backdrop-blur",
-  false: "bg-red-500/15 text-red-300 ring-red-400/30 backdrop-blur",
+  confirmed: "bg-black/40 text-[#9fd8b0] ring-[#9fd8b0]/35 backdrop-blur",
+  developing: "bg-black/40 text-accent ring-accent/40 backdrop-blur",
+  unverified: "bg-black/40 text-fg/80 ring-fg/20 backdrop-blur",
+  false: "bg-black/40 text-[#e8907c] ring-[#e8907c]/40 backdrop-blur",
 };
-const DOT = { confirmed: "bg-emerald-500", developing: "bg-amber-500", unverified: "bg-zinc-400", false: "bg-red-500" };
+const DOT = { confirmed: "bg-[#9fd8b0]", developing: "bg-accent", unverified: "bg-fg/50", false: "bg-[#e8907c]" };
+
+/** Translated label for a verification result (falls back to the English label). */
+export function useVerifyLabel() {
+  const t = useT();
+  return (v: ReturnType<typeof verification>) => {
+    const key = v.onlyOnX && v.label === "Only on X" ? "trust.onlyOnX" : v.trustLabel ? `trust.${v.trustLabel}` : v.label === "Single source" ? "trust.single" : `trust.${v.level === "confirmed" ? "verified" : v.level}`;
+    const out = t(key);
+    return out === key ? v.label : out;
+  };
+}
 
 export function VerifyPill({ c, withDetail = false }: { c: Counts; withDetail?: boolean }) {
   const v = verification(c);
+  const label = useVerifyLabel()(v);
+  const t = useT();
   return (
-    <span title={v.detail} className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${LEVEL_STYLE[v.level]}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${DOT[v.level]} ${v.level === "developing" ? "animate-pulse" : ""}`} />
-      {v.label}
+    <span title={v.detail} aria-label={`${t("verification")}: ${label}${c.trust ? `, ${c.trust.score}/100` : ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${LEVEL_STYLE[v.level]}`}>
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${DOT[v.level]} ${v.level === "developing" ? "animate-pulse" : ""}`} />
+      {label}
+      {c.trust && <span aria-hidden className="font-mono tabular-nums opacity-70">· {c.trust.score}</span>}
       {withDetail && <span className="font-normal opacity-80">· {v.detail}</span>}
     </span>
   );
@@ -23,23 +39,24 @@ export function VerifyPill({ c, withDetail = false }: { c: Counts; withDetail?: 
 
 export function VerifyMeter({ c }: { c: Counts }) {
   const v = verification(c);
+  const t = useT();
   const steps = ["unverified", "developing", "confirmed"] as const;
   const idx = v.level === "false" ? 0 : steps.indexOf(v.level);
   return (
     <div className="glass rounded-3xl p-5">
       <div className="flex items-center justify-between">
-        <span className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">Verification</span>
+        <span className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">{t("verification")}</span>
         <VerifyPill c={c} />
       </div>
       <div className="mt-3 grid grid-cols-3 gap-1.5">
         {steps.map((s, i) => (
           <div key={s} className="h-2 overflow-hidden rounded-full bg-white/10">
-            <div className={`h-full rounded-full ${DOT[v.level]}`} style={{ width: i <= idx ? "100%" : "0%", transition: `width .7s cubic-bezier(.2,.7,.2,1) ${i * 0.18}s`, boxShadow: i <= idx ? "0 0 12px currentColor" : undefined }} />
+            <div className={`h-full rounded-full ${DOT[v.level]}`} style={{ width: i <= idx ? "100%" : "0%", transition: `width .7s cubic-bezier(.2,.7,.2,1) ${i * 0.18}s`, }} />
           </div>
         ))}
       </div>
       <div className="mt-1.5 grid grid-cols-3 text-[10px] text-muted">
-        <span>Unverified</span><span className="text-center">Developing</span><span className="text-right">Confirmed</span>
+        <span>{t("trust.unverified")}</span><span className="text-center">{t("trust.developing")}</span><span className="text-right">{t("trust.verified")}</span>
       </div>
       <p className="mt-3 text-sm text-muted">{v.detail}</p>
     </div>
@@ -52,9 +69,9 @@ export function CoverageBar({ c, className = "" }: { c: Counts; className?: stri
   const total = outlets + x + comm || 1;
   return (
     <div className={`flex h-1 w-full overflow-hidden rounded-full bg-line ${className}`} title={`${outlets} ${outlets === 1 ? "outlet" : "outlets"} · ${x} X ${x === 1 ? "post" : "posts"} · ${comm} community`}>
-      <div className="bg-sky-500" style={{ width: `${(outlets / total) * 100}%` }} />
+      <div className="bg-accent" style={{ width: `${(outlets / total) * 100}%` }} />
       <div className="bg-white" style={{ width: `${(x / total) * 100}%` }} />
-      <div className="bg-orange-400" style={{ width: `${(comm / total) * 100}%` }} />
+      <div className="bg-fg/40" style={{ width: `${(comm / total) * 100}%` }} />
     </div>
   );
 }
@@ -64,7 +81,7 @@ export function Favicon({ domain, size = 16 }: { domain: string; size?: number }
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`} alt="" width={size} height={size} loading="lazy"
-      className="rounded-full bg-white ring-2 ring-[#07060c]" style={{ width: size, height: size }} />
+      className="rounded-full bg-white ring-2 ring-[#0c0b0a]" style={{ width: size, height: size }} />
   );
 }
 
