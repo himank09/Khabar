@@ -15,7 +15,7 @@ function pickVoice(code: string) {
  * Read text aloud with the browser's own speech engine (free, offline-capable), in the reader's language.
  * `parts` are spoken one after another, so a briefing can be paused between stories.
  */
-export function Listen({ parts, label, className = "" }: { parts: string[]; label?: string; className?: string }) {
+export function Listen({ parts, label, className = "", story = false }: { parts: string[]; label?: string; className?: string; story?: boolean }) {
   const t = useT();
   const lang = useLang();
   const [state, setState] = useState<State>("idle");
@@ -29,7 +29,9 @@ export function Listen({ parts, label, className = "" }: { parts: string[]; labe
   useEffect(() => {
     setSupported(typeof window !== "undefined" && "speechSynthesis" in window);
     live.current = true;
-    return () => { live.current = false; if ("speechSynthesis" in window) speechSynthesis.cancel(); };
+    const stopAll = () => { run.current++; setState("idle"); };
+    window.addEventListener("kh-stop-listen", stopAll);
+    return () => { live.current = false; window.removeEventListener("kh-stop-listen", stopAll); if ("speechSynthesis" in window) speechSynthesis.cancel(); };
   }, []);
 
   function speakFrom(i: number, r = rate) {
@@ -52,9 +54,9 @@ export function Listen({ parts, label, className = "" }: { parts: string[]; labe
   if (!supported || !parts.length) return null;
 
   return (
-    <div className={`inline-flex items-center gap-1 rounded-full border border-line bg-white/[.03] p-1 ${className}`} role="group" aria-label={label ?? t("listen")}>
+    <div className={`inline-flex items-center gap-1 rounded-full bg-[#1c1914] p-1 ${className}`} role="group" aria-label={label ?? t("listen")}>
       {state === "idle" ? (
-        <button type="button" onClick={() => speakFrom(0)} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm hover:bg-white/5">
+        <button type="button" onClick={() => speakFrom(0)} data-listen-story={story ? "" : undefined} className="state morph inline-flex h-9 items-center gap-1.5 px-3.5 text-sm">
           <svg viewBox="0 0 20 20" className="h-4 w-4 fill-accent" aria-hidden><path d="M4 7h3l4-3.5v13L7 13H4z" /><path d="M13.5 6.5a5 5 0 010 7M15.8 4.2a8.2 8.2 0 010 11.6" stroke="currentColor" strokeWidth="1.5" fill="none" className="text-accent" /></svg>
           {label ?? t("listen")}
         </button>
