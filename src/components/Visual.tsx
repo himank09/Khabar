@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CoverArt } from "./CoverArt";
 
 /**
@@ -18,10 +18,20 @@ export function Visual({ src, id, category, word, alt = "", className = "", eage
   const [broken, setBroken] = useState(false);
   const [fit, setFit] = useState<"cover" | "contain">("cover");
   const frame = useRef<HTMLDivElement>(null);
+  const img = useRef<HTMLImageElement>(null);
   const usable = src && /^https:\/\//.test(src) && !/(placeholder|default[-_]?image|blank\.gif|spacer|1x1|logo)/i.test(src);
 
-  function onLoad(e: React.SyntheticEvent<HTMLImageElement>) {
-    const i = e.currentTarget;
+  // The picture may finish (or fail) loading before React hydrates and attaches onLoad/onError: check once on mount.
+  useEffect(() => {
+    const i = img.current;
+    if (!i || !i.complete) return;
+    if (!i.naturalWidth) setBroken(true); else check(i);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function onLoad(e: React.SyntheticEvent<HTMLImageElement>) { check(e.currentTarget); }
+
+  function check(i: HTMLImageElement) {
     if (i.naturalWidth < 120 || i.naturalHeight < 80) return setBroken(true);
     const f = frame.current;
     if (!f || !f.clientHeight) return;
@@ -41,7 +51,7 @@ export function Visual({ src, id, category, word, alt = "", className = "", eage
             <img src={src} alt="" aria-hidden referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl brightness-50" />
           )}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt={alt} referrerPolicy="no-referrer" loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"}
+          <img ref={img} src={src} alt={alt} referrerPolicy="no-referrer" loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"}
             onError={() => setBroken(true)} onLoad={onLoad}
             className={`absolute inset-0 h-full w-full ${fit === "contain" ? "object-contain" : "object-cover object-[50%_25%]"}`} />
         </>

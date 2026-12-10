@@ -8,6 +8,8 @@ type Kind = "events" | "births" | "holidays";
 function Pic({ item, className = "" }: { item: OtdItem; className?: string }) {
   const [bad, setBad] = useState(false);
   const [contain, setContain] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => { const i = ref.current; if (i?.complete && !i.naturalWidth) setBad(true); }, []);
   const alt = item.title ? `${item.title}` : item.text.slice(0, 80);
   if (!item.image || bad) {
     return (
@@ -23,7 +25,7 @@ function Pic({ item, className = "" }: { item: OtdItem; className?: string }) {
         <img src={item.image} alt="" aria-hidden referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl brightness-50" />
       )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={item.image} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+      <img ref={ref} src={item.image} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer"
         onError={() => setBad(true)}
         onLoad={(e) => {
           const i = e.currentTarget, f = i.parentElement!;
