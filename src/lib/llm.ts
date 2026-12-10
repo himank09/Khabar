@@ -31,9 +31,10 @@ async function geminiGenerate(prompt: string, json: boolean, temperature: number
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (res.status === 404 || res.status === 400) {
-      lastErr = new Error(`gemini ${model} ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      continue; // model name not available, try next
+    if ([400, 404, 429, 500, 503].includes(res.status)) {
+      lastErr = new Error(`gemini ${model} HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      if (workingGeminiModel === model) workingGeminiModel = null;
+      continue; // model unavailable, overloaded or rate-limited: try the next one
     }
     if (!res.ok) throw new Error(`gemini ${model} HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const data = await res.json();
