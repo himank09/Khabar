@@ -4,8 +4,8 @@ import { translateTexts } from "@/lib/translate";
 
 // One palette: muted green for good, amber for in-between, muted red for bad.
 const TONE: Record<string, string> = {
-  verified: "text-[#9fd8b0]", likely_true: "text-[#9fd8b0]", developing: "text-accent",
-  unverified: "text-fg/80", disputed: "text-accent", likely_false: "text-[#e8907c]", false: "text-[#e8907c]",
+  verified: "text-[var(--t-ok)]", likely_true: "text-[var(--t-ok)]", developing: "text-[var(--t-dev)]",
+  unverified: "text-fg/80", disputed: "text-[var(--t-dev)]", likely_false: "text-[var(--t-false)]", false: "text-[var(--t-false)]",
 };
 
 /** "Why this rating": the trust engine's score with every signal's contribution, the claim matrix and fact-checks. */
@@ -40,12 +40,12 @@ export async function TrustPanel({ id, trust, llm, factcheck, wide = false }: { 
           <li key={s.key}>
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-medium">{s.name}</span>
-              <span className={`tabular-nums ${s.impact >= 0 ? "text-[#9fd8b0]" : "text-[#e8907c]"}`} aria-label={`${s.impact >= 0 ? "raises" : "lowers"} score`}>
+              <span className={`tabular-nums ${s.impact >= 0 ? "text-[var(--t-ok)]" : "text-[var(--t-false)]"}`} aria-label={`${s.impact >= 0 ? "raises" : "lowers"} score`}>
                 {s.impact >= 0 ? "+" : "−"}{Math.abs(s.impact).toFixed(2)}
               </span>
             </div>
             <div className="relative mt-1 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
-              <div className={`absolute inset-y-0 ${s.impact >= 0 ? "left-1/2 bg-[#9fd8b0]/80" : "right-1/2 bg-[#e8907c]/80"}`} style={{ width: `${(Math.abs(s.impact) / max) * 50}%` }} />
+              <div className={`absolute inset-y-0 ${s.impact >= 0 ? "left-1/2 bg-[var(--t-ok)]/80" : "right-1/2 bg-[var(--t-false)]/80"}`} style={{ width: `${(Math.abs(s.impact) / max) * 50}%` }} />
               <div className="absolute inset-y-0 left-1/2 w-px bg-white/30" />
             </div>
             <p className="mt-1 text-xs leading-relaxed text-muted">{s.detail}</p>
@@ -59,7 +59,7 @@ export async function TrustPanel({ id, trust, llm, factcheck, wide = false }: { 
             {llm.claims.map((c, i) => (
               <li key={i} className="flex items-start justify-between gap-3">
                 <span>{c.claim}</span>
-                <span className="shrink-0 text-xs tabular-nums text-muted"><span className="text-[#9fd8b0]">{c.support}✓</span> {c.contradict > 0 && <span className="text-[#e8907c]">{c.contradict}✗</span>}</span>
+                <span className="shrink-0 text-xs tabular-nums text-muted"><span className="text-[var(--t-ok)]">{c.support}✓</span> {c.contradict > 0 && <span className="text-[var(--t-false)]">{c.contradict}✗</span>}</span>
               </li>
             ))}
           </ul>

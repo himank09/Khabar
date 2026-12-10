@@ -109,7 +109,7 @@ export function TodaySpecial({ events, births, holidays }: { events: OtdItem[]; 
                     className="group state flex h-full w-full flex-col overflow-hidden rounded-[20px] bg-[var(--s2)] text-left transition-transform duration-300 hover:-translate-y-1">
                     <Pic item={it} className="aspect-[3/2] w-full" />
                     <span className="flex min-w-0 flex-col p-3">
-                      {it.year != null && <span className="w-fit rounded-full bg-accent/15 px-2 py-0.5 font-mono text-[11px] text-accent">{it.year}</span>}
+                      {it.year != null && <span className="w-fit rounded-full bg-accent px-2 py-0.5 font-mono text-[11px] text-[var(--on-accent)]">{it.year}</span>}
                       <span className="mt-1.5 line-clamp-3 text-[13.5px] leading-snug text-fg/90">{it.text}</span>
                     </span>
                   </button>

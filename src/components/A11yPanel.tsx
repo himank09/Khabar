@@ -2,13 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useLang, useT } from "./I18n";
 import { LanguagePicker } from "./LanguagePicker";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 export type A11y = { fs: number; contrast: boolean; dyslexia: boolean; motion: boolean; spacing: boolean; simple: boolean; voice: boolean };
 const DEFAULTS: A11y = { fs: 1, contrast: false, dyslexia: false, motion: false, spacing: false, simple: false, voice: false };
 const KEY = "kh_a11y";
 
 /** Runs in <head> before paint: applies saved settings so the page never flashes the defaults. */
-export const A11Y_BOOT = `try{var a=JSON.parse(localStorage.getItem("${KEY}")||"{}"),h=document.documentElement;if(a.fs)h.style.setProperty("--fs",a.fs);["contrast","dyslexia","motion","spacing","simple","voice"].forEach(function(k){if(a[k])h.classList.add("a11y-"+k)});var q=new URLSearchParams(location.search).get("theme");if(q!==null){if(/^[1-3]$/.test(q))localStorage.setItem("kh_theme",q);else localStorage.removeItem("kh_theme")}var th=localStorage.getItem("kh_theme");if(th)h.classList.add("theme-"+th)}catch(e){}`;
+export const A11Y_BOOT = `try{var a=JSON.parse(localStorage.getItem("${KEY}")||"{}"),h=document.documentElement;if(a.fs)h.style.setProperty("--fs",a.fs);["contrast","dyslexia","motion","spacing","simple","voice"].forEach(function(k){if(a[k])h.classList.add("a11y-"+k)});var m=localStorage.getItem("kh_mode")||"system";if(m==="dark"||(m==="system"&&matchMedia("(prefers-color-scheme: dark)").matches))h.classList.add("dark")}catch(e){}`;
 
 export function readA11y(): A11y {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return DEFAULTS; }
@@ -90,6 +91,11 @@ export function A11yPanel() {
           <div className="flex items-center justify-between gap-2 px-3 pb-2">
             <span className="text-sm">{t("language")}</span>
             <LanguagePicker />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 px-3 pb-2">
+            <span className="text-sm">{t("theme")}<span className="block text-xs text-muted">{t("themeHint")}</span></span>
+            <ThemeSwitch className="flex shrink-0" />
           </div>
 
           <div className="flex items-center justify-between gap-2 px-3 py-2">

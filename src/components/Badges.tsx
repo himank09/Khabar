@@ -5,12 +5,12 @@ import { useT } from "./I18n";
 type Counts = { source_count: number; x_count: number; social_count: number; credibility: number; trust?: import("@/lib/trust/engine").TrustResult | null };
 
 const LEVEL_STYLE = {
-  confirmed: "bg-black/40 text-[#9fd8b0] ring-[#9fd8b0]/35 backdrop-blur",
-  developing: "bg-black/40 text-accent ring-accent/40 backdrop-blur",
-  unverified: "bg-black/40 text-fg/80 ring-fg/20 backdrop-blur",
-  false: "bg-black/40 text-[#e8907c] ring-[#e8907c]/40 backdrop-blur",
+  confirmed: "bg-[var(--badge-bg)] text-[var(--t-ok)] ring-[var(--t-ok)]/35",
+  developing: "bg-[var(--badge-bg)] text-[var(--t-dev)] ring-[var(--t-dev)]/40",
+  unverified: "bg-[var(--badge-bg)] text-fg/80 ring-fg/20",
+  false: "bg-[var(--badge-bg)] text-[var(--t-false)] ring-[var(--t-false)]/40",
 };
-const DOT = { confirmed: "bg-[#9fd8b0]", developing: "bg-accent", unverified: "bg-fg/50", false: "bg-[#e8907c]" };
+const DOT = { confirmed: "bg-[var(--t-ok)]", developing: "bg-[var(--t-dev)]", unverified: "bg-fg/50", false: "bg-[var(--t-false)]" };
 
 /** Translated label for a verification result (falls back to the English label). */
 export function useVerifyLabel() {
@@ -110,7 +110,8 @@ export function XBadge({ n }: { n: number }) {
 }
 
 /** Semantic colour per level: muted green / amber / grey / red. */
-export const TRUST_HEX = { confirmed: "#8fd19e", developing: "#E0A458", unverified: "#a8a29a", false: "#ef8a7a" } as const;
+// CSS variables, so each level gets a darker shade on paper and a lighter one in dark mode (see globals.css).
+export const TRUST_HEX = { confirmed: "var(--t-ok)", developing: "var(--t-dev)", unverified: "var(--t-unv)", false: "var(--t-false)" } as const;
 
 function TrustIcon({ level, className = "" }: { level: keyof typeof TRUST_HEX; className?: string }) {
   const p = { fill: "none", stroke: "currentColor", strokeWidth: 2.4, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -150,8 +151,8 @@ export function TrustBadge({ c, size = "md" }: { c: Counts; size?: "sm" | "md" |
   const ring = size === "lg" ? 64 : size === "md" ? 40 : 30;
   return (
     <span role="img" aria-label={`${t("verification")}: ${label}, ${t("trustScore")} ${score}/100`}
-      className={`trust-badge inline-flex items-center gap-2 rounded-full bg-[var(--bg)]/85 py-1 pl-1 pr-3.5 shadow-[0_4px_18px_rgba(0,0,0,.35)] ring-1 ring-inset ${size === "lg" ? "gap-3 pr-5" : ""}`}
-      style={{ ["--tc" as string]: TRUST_HEX[v.level], color: TRUST_HEX[v.level], boxShadow: `inset 0 0 0 1px ${TRUST_HEX[v.level]}55, 0 4px 18px rgba(0,0,0,.35)` }}>
+      className={`trust-badge inline-flex items-center gap-2 rounded-full bg-[var(--badge-bg)] py-1 pl-1 pr-3.5 shadow-[0_4px_18px_rgba(0,0,0,.35)] ring-1 ring-inset ${size === "lg" ? "gap-3 pr-5" : ""}`}
+      style={{ ["--tc" as string]: TRUST_HEX[v.level], color: TRUST_HEX[v.level], boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${TRUST_HEX[v.level]} 35%, transparent), 0 4px 18px rgba(0,0,0,.25)` }}>
       <TrustRing c={c} size={ring} stroke={size === "lg" ? 5 : 3.5} />
       <span className="flex flex-col leading-none">
         <span className={`font-semibold ${size === "lg" ? "text-lg" : size === "md" ? "text-[13px]" : "text-[11.5px]"}`}>{label}</span>

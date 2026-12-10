@@ -2,23 +2,15 @@
 
 /* Khabar v3: one editorial palette. Ink background, ivory text, a single amber accent. */
 :root {
-  --bg: #0c0b0a;
-  --bg-2: #14120f;
-  --fg: #f3efe6;
-  --muted: #a8a196;
-  --card: rgba(243, 239, 230, 0.04);
-  --card-solid: #171512;
-  --line: rgba(243, 239, 230, 0.1);
-  --accent: #e0a458;
-  --accent-soft: rgba(224, 164, 88, 0.12);
-  --c-a: #e0a458;
-  --c-b: #f0c58a;
-  --c-ink: #ecb877;
-  /* tonal surfaces (M3 surface-container levels from the seed) */
-  --s1: #15130f;
-  --s2: #1c1914;
-  --s3: #24201a;
-  --on-accent: #0c0b0a;
+  /* Newsprint Light (default when the system is light): warm paper, ink text, one deep red */
+  color-scheme: light;
+  --bg: #f6f1e7; --bg-2: #efe8da; --s1: #fbf8f1; --s2: #efe7d7; --s3: #e5dbc7; --card-solid: #fffdf8;
+  --fg: #17130e; --muted: #5a5348; --line: rgba(23, 19, 14, .14); --card: rgba(23, 19, 14, .035);
+  --accent: #b00d28; --accent-soft: rgba(176, 13, 40, .08); --c-a: #b00d28; --c-b: #8f0b21; --c-ink: #a50c25; --on-accent: #fff;
+  --hair: linear-gradient(90deg, rgba(23,19,14,0), rgba(23,19,14,.3), rgba(23,19,14,0));
+  --t-ok: #17692f; --t-dev: #844c00; --t-unv: #5c574f; --t-false: #b3261e;
+  --badge-bg: rgba(255, 253, 248, .94);
+  --icon-cloud-top: #ffffff; --icon-cloud-bot: #b9b2a4; --icon-outline: rgba(23,19,14,.28);
   --ease-std: cubic-bezier(.2, 0, 0, 1);
   --ease-emph: cubic-bezier(.05, .7, .1, 1);
   --ease-spring: cubic-bezier(.34, 1.36, .64, 1);
@@ -26,7 +18,6 @@
   --lh: 1.6;
   /* per-character fallback for Indian and world scripts (each font loads only when its script is used) */
   --scripts: var(--font-deva), var(--font-beng), var(--font-taml), var(--font-telu), var(--font-gujr), var(--font-knda), var(--font-mlym), var(--font-guru), var(--font-arab), var(--font-hans), var(--font-jpan), var(--font-orya), var(--font-olck), var(--font-mtei), var(--font-sinh), var(--font-mymr), var(--font-khmr), var(--font-thai), var(--font-hebr), var(--font-kore), var(--font-hant), var(--font-noto);
-  color-scheme: dark;
 }
 html { font-size: calc(16px * var(--fs)); }
 
@@ -62,52 +53,30 @@ html.a11y-motion *, html.a11y-motion *::before, html.a11y-motion *::after { anim
 
 html { background: var(--bg); }
 
-/* ---------- Palette options, chosen with ?theme=1|2|3 (saved), ?theme=0 resets ---------- */
-/* 1. Midnight Indigo: navy-indigo tonal surfaces, ivory text, electric blue with a cyan highlight */
-html.theme-1 {
-  --bg: #0b1020; --bg-2: #0e1428; --s1: #121933; --s2: #18203f; --s3: #20294d; --card-solid: #141b36;
-  --fg: #f3f1ec; --muted: #a6adc8; --line: rgba(160, 180, 255, .13); --card: rgba(160, 180, 255, .05);
-  --accent: #6b97ff; --accent-soft: rgba(107, 151, 255, .15); --c-a: #6b97ff; --c-b: #67e8f9; --c-ink: #8fb2ff; --on-accent: #070b18;
-  --hair: linear-gradient(90deg, rgba(107,151,255,.0), rgba(107,151,255,.55), rgba(103,232,249,.45), rgba(107,151,255,0));
+/* Newsprint Dark: warm charcoal, paper-ivory text, the same red lifted for contrast. Chosen by the header switch or the system. */
+html.dark {
+  color-scheme: dark;
+  --bg: #16140f; --bg-2: #1a1813; --s1: #1f1c16; --s2: #27231c; --s3: #302b23; --card-solid: #1d1a15;
+  --fg: #f3ede1; --muted: #b0a796; --line: rgba(243, 237, 225, .12); --card: rgba(243, 237, 225, .04);
+  --accent: #f0697a; --accent-soft: rgba(240, 105, 122, .14); --c-a: #f0697a; --c-b: #f6a3ad; --c-ink: #f27d8b; --on-accent: #16140f;
+  --hair: linear-gradient(90deg, rgba(224,71,90,0), rgba(224,71,90,.45), rgba(243,237,225,.18), rgba(224,71,90,0));
+  --t-ok: #8fd19e; --t-dev: #e7b46a; --t-unv: #b5ada2; --t-false: #f09486;
+  --badge-bg: rgba(22, 20, 15, .88);
+  --icon-cloud-top: #ffffff; --icon-cloud-bot: #cfc8bb; --icon-outline: transparent;
 }
-html.theme-1 .liquid { background: radial-gradient(80% 55% at 10% -10%, rgba(91,140,255,.16), transparent 60%), radial-gradient(60% 45% at 100% 0%, rgba(103,232,249,.07), transparent 60%), var(--bg); }
+html:not(.dark) .surface-1, html:not(.dark) .surface-2, html:not(.dark) .glass { box-shadow: 0 1px 0 rgba(23,19,14,.05), 0 10px 28px -18px rgba(23,19,14,.3); border-color: var(--line); }
+html:not(.dark) .bg-white\/5, html:not(.dark) .hover\:bg-white\/5:hover { background-color: rgba(23,19,14,.05); }
+html:not(.dark) .bg-white\/10 { background-color: rgba(23,19,14,.1); }
+html:not(.dark) .border-white\/10, html:not(.dark) .border-white\/15 { border-color: rgba(23,19,14,.14); }
+html:not(.dark) header { box-shadow: 0 1px 0 var(--line); }
+/* weather icons get a soft outline on paper so white clouds stay visible */
+html:not(.dark) .wx-icon { filter: drop-shadow(0 0 .6px rgba(23,19,14,.55)) drop-shadow(0 1px 1.5px rgba(23,19,14,.18)); }
+/* theme switch: circular reveal from the toggle */
+@keyframes theme-reveal { from { clip-path: circle(0 at var(--tx, 90%) var(--ty, 30px)); } to { clip-path: circle(150vmax at var(--tx, 90%) var(--ty, 30px)); } }
 
-/* 2. Newsprint Light: warm paper, ink-black text, one deep red */
-html.theme-2 {
-  color-scheme: light;
-  --bg: #f6f1e7; --bg-2: #efe8da; --s1: #fbf8f1; --s2: #efe7d7; --s3: #e5dbc7; --card-solid: #fffdf8;
-  --fg: #17130e; --muted: #5d564b; --line: rgba(23, 19, 14, .13); --card: rgba(23, 19, 14, .035);
-  --accent: #c8102e; --accent-soft: rgba(200, 16, 46, .08); --c-a: #c8102e; --c-b: #8f0b21; --c-ink: #b30e29; --on-accent: #fff;
-  --hair: linear-gradient(90deg, rgba(23,19,14,0), rgba(23,19,14,.35), rgba(23,19,14,0));
-}
-html.theme-2 .liquid { background: var(--bg); }
-html.theme-2 .surface-1, html.theme-2 .surface-2, html.theme-2 .glass { box-shadow: 0 1px 0 rgba(23,19,14,.06), 0 8px 24px -16px rgba(23,19,14,.25); border-color: var(--line); }
-html.theme-2 .bg-white\/5, html.theme-2 .hover\:bg-white\/5:hover { background-color: rgba(23,19,14,.05); }
-html.theme-2 .bg-white\/10 { background-color: rgba(23,19,14,.1); }
-html.theme-2 .border-white\/10, html.theme-2 .border-white\/15 { border-color: rgba(23,19,14,.14); }
-html.theme-2 header { box-shadow: 0 1px 0 var(--line); }
-html.theme-2 .display { letter-spacing: -.01em; }
-
-/* 3. Aurora Dark: near-black, white text, teal accent, a slow aurora in the hero only */
-html.theme-3 {
-  --bg: #0a0a0c; --bg-2: #0e0e11; --s1: #121216; --s2: #18181d; --s3: #212128; --card-solid: #131317;
-  --fg: #f5f5f7; --muted: #a1a1aa; --line: rgba(255, 255, 255, .09); --card: rgba(255, 255, 255, .04);
-  --accent: #2dd4bf; --accent-soft: rgba(45, 212, 191, .13); --c-a: #2dd4bf; --c-b: #a78bfa; --c-ink: #5eead4; --on-accent: #03201c;
-  --hair: linear-gradient(90deg, rgba(45,212,191,0), rgba(45,212,191,.5), rgba(139,92,246,.5), rgba(139,92,246,0));
-}
-html.theme-3 .liquid { background: radial-gradient(70% 45% at 20% -10%, rgba(45,212,191,.08), transparent 60%), radial-gradient(60% 40% at 90% 0%, rgba(139,92,246,.08), transparent 60%), var(--bg); }
-html.theme-3 [aria-roledescription="carousel"] { isolation: isolate; }
-html.theme-3 [aria-roledescription="carousel"]::after {
-  content: ""; position: absolute; inset: -30%; z-index: -1; pointer-events: none; opacity: .55;
-  background: conic-gradient(from 0deg at 60% 50%, rgba(45,212,191,.35), rgba(139,92,246,.3), rgba(45,212,191,.05), rgba(139,92,246,.25), rgba(45,212,191,.35));
-  filter: blur(60px); animation: aurora 26s linear infinite;
-}
-@keyframes aurora { to { transform: rotate(360deg) } }
-@media (prefers-reduced-motion: reduce) { html.theme-3 [aria-roledescription="carousel"]::after { animation: none; } }
-
-/* gradient hairline on surfaces in every option */
-html[class*="theme-"] .surface-1, html[class*="theme-"] .surface-2 { position: relative; }
-html[class*="theme-"] .surface-1::after, html[class*="theme-"] .surface-2::after { content: ""; position: absolute; left: 24px; right: 24px; top: 0; height: 1px; background: var(--hair); pointer-events: none; }
+/* gradient hairline along the top of each surface */
+.surface-1, .surface-2 { position: relative; }
+.surface-1::after, .surface-2::after { content: ""; position: absolute; left: 24px; right: 24px; top: 0; height: 1px; background: var(--hair); pointer-events: none; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-stopped { overflow: hidden; }
@@ -146,7 +115,7 @@ body {
 .display { font-family: var(--font-display), var(--scripts), serif; font-weight: 400; letter-spacing: -0.02em; }
 
 /* static warm backdrop (no animated blurs: those cost frames while scrolling) */
-.liquid { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(90% 60% at 15% -10%, rgba(224,164,88,.09), transparent 60%), radial-gradient(70% 50% at 100% 0%, rgba(243,239,230,.04), transparent 60%), var(--bg); }
+.liquid { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(90% 60% at 15% -10%, var(--accent-soft), transparent 60%), var(--bg); }
 .liquid i { display: none; }
 
 /* marquee ticker */
@@ -161,7 +130,7 @@ body {
 .wx-swap { animation: swap .45s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes shimmer { 0% { background-position: -400px 0 } 100% { background-position: 400px 0 } }
 .skeleton { background: linear-gradient(90deg, rgba(255,255,255,.04) 0px, rgba(255,255,255,.09) 80px, rgba(255,255,255,.04) 160px); background-size: 800px 100%; animation: shimmer 1.2s infinite linear; border-radius: 12px; }
-@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(224, 164, 88, .7) } 100% { box-shadow: 0 0 0 8px rgba(224, 164, 88, 0) } }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent) } 100% { box-shadow: 0 0 0 8px transparent } }
 .live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 9999px; background: var(--accent); animation: pulse-ring 1.4s ease-out infinite; }
 
 /* scroll-driven reveal where supported */
@@ -207,6 +176,8 @@ body {
 ::view-transition-group(*) { animation-duration: .45s; animation-timing-function: var(--ease-emph); }
 ::view-transition-old(root) { animation: .22s var(--ease-std) both vt-out; }
 ::view-transition-new(root) { animation: .38s var(--ease-emph) both vt-in; }
+html.theme-switching::view-transition-old(root) { animation: none; }
+html.theme-switching::view-transition-new(root) { animation: theme-reveal .6s var(--ease-emph) both; mix-blend-mode: normal; }
 @keyframes vt-out { to { opacity: 0; transform: translateY(-8px) } }
 @keyframes vt-in { from { opacity: 0; transform: translateY(14px) } }
 ::view-transition-image-pair(*) { isolation: auto; }
@@ -224,3 +195,19 @@ html[lang="ur"] p, html[lang="ur"] li { line-height: 2.1; }
 html.script-other .kw { font-style: normal; }
 /* Letter-spacing breaks joined scripts (Devanagari, Bengali, Arabic…): only Latin, Cyrillic-free langs keep tracking */
 html.script-other [class*="tracking-"] { letter-spacing: normal !important; }
+
+/* ---------- weather icon motion (transform/opacity only) ---------- */
+.wx-sun { transform-box: fill-box; transform-origin: center; animation: wx-spin 24s linear infinite; }
+.wx-pulse { transform-box: fill-box; transform-origin: center; animation: wx-pulse 4s ease-in-out infinite; }
+.wx-cloud { animation: wx-drift 7s ease-in-out infinite; }
+.wx-cloud-back { animation: wx-drift 9s ease-in-out infinite reverse; }
+.wx-drop { animation: wx-fall 1.2s linear infinite; }
+.wx-flash { animation: wx-flash 3s steps(1) infinite; }
+.wx-swap { animation: wx-swap .5s var(--ease-emph) both; }
+@keyframes wx-spin { to { transform: rotate(360deg) } }
+@keyframes wx-pulse { 50% { transform: scale(1.12); opacity: .7 } }
+@keyframes wx-drift { 50% { transform: translateX(2.5px) } }
+@keyframes wx-fall { from { transform: translateY(-4px); opacity: 0 } 30% { opacity: 1 } to { transform: translateY(6px); opacity: 0 } }
+@keyframes wx-flash { 0%, 100% { opacity: 1 } 46% { opacity: .2 } 50% { opacity: 1 } }
+@keyframes wx-swap { from { opacity: 0; transform: translateY(6px) scale(.97) } }
+@media (prefers-reduced-motion: reduce) { .wx-sun, .wx-pulse, .wx-cloud, .wx-cloud-back, .wx-drop, .wx-flash, .wx-swap { animation: none } }

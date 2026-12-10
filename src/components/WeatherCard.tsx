@@ -11,7 +11,7 @@ export function WeatherIcon({ kind, isDay, className = "h-12 w-12" }: { kind: We
   const id = useId().replace(/:/g, "");
   const cloudy = kind !== "clear";
   return (
-    <svg viewBox="0 0 64 64" className={`overflow-visible ${className}`} aria-hidden>
+    <svg viewBox="0 0 64 64" className={`wx-icon overflow-visible ${className}`} aria-hidden>
       <defs>
         <radialGradient id={`${id}s`} cx="38%" cy="35%" r="70%"><stop offset="0" stopColor="#ffe3a8" /><stop offset=".55" stopColor="#f0b35c" /><stop offset="1" stopColor="#c9822e" /></radialGradient>
         <radialGradient id={`${id}g`}><stop offset="0" stopColor="#f0b35c" stopOpacity=".55" /><stop offset="1" stopColor="#f0b35c" stopOpacity="0" /></radialGradient>
@@ -201,7 +201,7 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
   const chips = [...recent, ...POPULAR.filter((p) => !recent.some((r) => r.name === p.name))].slice(0, 10);
   const L = w ? sourceLinks(w) : null;
   const src = (href: string | undefined, name: string, label: string, cls: string, children: React.ReactNode) => (
-    <a href={href} target="_blank" rel="noopener noreferrer" title={`${label} · ${t("openSource")}: ${name}`} aria-label={`${label}. ${t("openSource")}: ${name}`} className={`state ${cls}`}>{children}</a>
+    <a href={href} target="_blank" rel="noopener noreferrer" title={`${label} · ${t("openSource")}: ${name}`} className={`state ${cls}`}>{children}<span className="sr-only"> ({t("openSource")}: {name})</span></a>
   );
   const pill = (href: string | undefined, name: string, label: string, value: React.ReactNode, icon: string) =>
     src(href, name, label, "tilt-sm inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--s2)] px-3 text-[12.5px] text-fg/90", <><span aria-hidden className="text-accent">{icon}</span><span className="text-muted">{label}</span><b className="font-mono font-medium tabular-nums">{value}</b></>);
@@ -345,7 +345,7 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
       )}
 
       <p className="mt-3 text-[11px] leading-relaxed text-muted">
-        {t("wxData")}{L?.imd && <> · <a href={L.imd} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-2 hover:underline">IMD ({t("official")}) ↗</a></>}
+        {t("wxData")}{L?.imd && <> · <a href={L.imd} target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2">IMD ({t("official")}) ↗</a></>}
       </p>
     </section>
   );

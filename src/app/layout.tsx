@@ -53,7 +53,7 @@ export const metadata: Metadata = {
   openGraph: { title: "Khabar", description: "News, deduplicated. Every claim linked.", type: "website" },
 };
 
-export const viewport: Viewport = { themeColor: "#0c0b0a" };
+export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f6f1e7" }, { media: "(prefers-color-scheme: dark)", color: "#16140f" }] };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { lang, dict, t } = await serverT();

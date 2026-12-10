@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useT } from "./I18n";
 import { LanguagePicker } from "./LanguagePicker";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 export function Header() {
   const router = useRouter();
@@ -20,7 +21,7 @@ export function Header() {
   }, []);
   if (path.startsWith("/admin")) return null;
   return (
-    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? "bg-[var(--bg-2)] shadow-[0_8px_24px_-16px_rgba(0,0,0,.9)]" : "bg-transparent"}`}>
+    <header className={`sticky top-0 z-40 transition-[background-color,box-shadow] duration-300 ${scrolled ? "bg-[var(--bg-2)] shadow-[0_1px_0_var(--line)]" : "bg-transparent"}`}>
       <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4">
         <Link href="/" className="group flex shrink-0 items-baseline gap-3">
           <span className="sr-only">Khabar</span>
@@ -45,6 +46,8 @@ export function Header() {
               className="h-10 w-full rounded-full bg-[var(--s2)] pl-10 pr-3 text-sm outline-none transition placeholder:text-muted focus:bg-[var(--s3)] focus:ring-2 focus:ring-accent/50" />
           </div>
         </form>
+        <ThemeSwitch className="hidden md:flex" />
+        <ThemeSwitch compact className="grid md:hidden" />
         <LanguagePicker className="hidden md:inline-flex" />
         <LanguagePicker compact className="inline-flex md:hidden" />
         <Link href="/ask" className="group morph state inline-flex h-10 shrink-0 items-center gap-1.5 bg-accent px-4 text-sm font-semibold text-[var(--on-accent)] [--r:16px]">

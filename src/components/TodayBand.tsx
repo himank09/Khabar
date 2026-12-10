@@ -36,7 +36,7 @@ export function Ticker({ quotes }: { quotes: Quote[] }) {
       <span key={q.sym} className="flex shrink-0 items-center gap-2.5 px-5">
         <span className="text-xs font-medium uppercase tracking-wider text-muted">{q.name}</span>
         <span className="font-mono text-sm tabular-nums">{fmt(q)}</span>
-        <span className={`font-mono text-xs tabular-nums ${up ? "text-[#9fd8b0]" : "text-[#e8907c]"}`}>{up ? "▲" : "▼"} {Math.abs(q.pct).toFixed(2)}%</span>
+        <span className={`font-mono text-xs tabular-nums ${up ? "text-[var(--t-ok)]" : "text-[var(--t-false)]"}`}>{up ? "▲" : "▼"} {Math.abs(q.pct).toFixed(2)}%</span>
         <Sparkline data={q.spark} up={up} className="h-5 w-12" />
       </span>
     );
