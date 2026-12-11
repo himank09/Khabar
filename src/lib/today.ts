@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { savedPlace } from "./loc";
 import { cached, getJson } from "./cache";
 import { generate, hasLLM } from "./llm";
 import { sql } from "./db";
@@ -10,6 +11,8 @@ export type WeatherKind = "clear" | "partly" | "cloudy" | "fog" | "rain" | "stor
 
 export interface Weather {
   place: string;
+  /** where the place came from: the reader's GPS, a search/chip, or the network (approximate) */
+  source?: "gps" | "search" | "ip";
   lat: number;
   lon: number;
   tz: string;
@@ -49,14 +52,16 @@ export function wmo(code: number): { label: string; kind: WeatherKind } {
   return { label: "Fair", kind: "partly" };
 }
 
-export async function visitorPlace() {
+export async function visitorPlace(): Promise<{ lat: number; lon: number; place: string; source: "gps" | "search" | "ip" }> {
+  const saved = await savedPlace();
+  if (saved) return { lat: saved.lat, lon: saved.lon, place: saved.name, source: saved.src };
   const h = await headers();
   const dec = (v: string | null) => { try { return v ? decodeURIComponent(v) : null; } catch { return v; } };
   const lat = Number(h.get("x-vercel-ip-latitude"));
   const lon = Number(h.get("x-vercel-ip-longitude"));
   const city = dec(h.get("x-vercel-ip-city"));
-  if (Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon)) return { lat, lon, place: city || "Your area" };
-  return { lat: 28.61, lon: 77.21, place: "New Delhi" };
+  if (Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon)) return { lat, lon, place: city || "Your area", source: "ip" };
+  return { lat: 28.61, lon: 77.21, place: "New Delhi", source: "ip" };
 }
 
 function weatherTip(w: Pick<Weather, "temp" | "feels" | "uv" | "aqi" | "rainChance" | "wind" | "kind" | "hi" | "lo">): string {
@@ -115,8 +120,9 @@ export async function getWeatherAt(lat: number, lon: number, place: string): Pro
 }
 
 export async function getWeather(): Promise<Weather | null> {
-  const { lat, lon, place } = await visitorPlace();
-  return getWeatherAt(lat, lon, place);
+  const { lat, lon, place, source } = await visitorPlace();
+  const w = await getWeatherAt(lat, lon, place);
+  return w ? { ...w, source } : null;
 }
 
 export function aqiLabel(aqi: number) {

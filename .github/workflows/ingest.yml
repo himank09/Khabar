@@ -1,34 +1,52 @@
 name: Ingest news
 
-# GitHub often delays or drops very frequent schedules, so each run triggers ingestion
-# three times, ten minutes apart. Two schedules an hour keep it close to every 10 minutes.
-# The site also refreshes itself lazily when a visitor arrives and the data is stale.
+# GitHub's cron is unreliable for busy schedules (runs get delayed by an hour or dropped), so one run keeps going:
+# it triggers ingestion every 5 minutes for about 5h45m, then starts the next run of itself before it ends.
+# The schedule below is only a safety net that restarts the loop if the chain ever breaks; the concurrency group
+# means only one loop runs at a time. The site also refreshes itself when a visitor arrives and data is stale.
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 concurrency:
   group: ingest
   cancel-in-progress: false
 
+permissions:
+  actions: write
+  contents: read
+
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    timeout-minutes: 32
+    timeout-minutes: 355
     steps:
-      - name: Trigger ingestion (x3, 10 minutes apart)
+      - name: Ingest every 5 minutes
+        env:
+          URL: ${{ secrets.KHABAR_URL }}
+          SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          for i in 1 2 3; do
-            echo "::group::run $i"
-            curl -sS --max-time 120 \
-              -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-              "${{ secrets.KHABAR_URL }}/api/cron/ingest?trigger=github" | head -c 1500 || true
+          end=$((SECONDS + 20700))
+          n=0
+          while [ $SECONDS -lt $end ]; do
+            start=$SECONDS
+            n=$((n + 1))
+            echo "::group::run $n at $(date -u +%H:%M)"
+            curl -sS --max-time 240 -H "Authorization: Bearer $SECRET" "$URL/api/cron/ingest?trigger=github" | head -c 600 || true
             echo
-            # translate the top stories into Hindi ahead of time
-            curl -sS --max-time 70 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-              "${{ secrets.KHABAR_URL }}/api/translate/warm?lang=hi" | head -c 300 || true
-            echo
+            # translate the top stories into Hindi ahead of time, every third run
+            if [ $((n % 3)) -eq 1 ]; then
+              curl -sS --max-time 70 -H "Authorization: Bearer $SECRET" "$URL/api/translate/warm?lang=hi" | head -c 200 || true
+              echo
+            fi
             echo "::endgroup::"
-            if [ "$i" -lt 3 ]; then sleep 590; fi
+            took=$((SECONDS - start))
+            wait=$((300 - took)); [ $wait -lt 30 ] && wait=30
+            sleep $wait
           done
+      - name: Start the next loop
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ingest.yml --repo "${{ github.repository }}" --ref main

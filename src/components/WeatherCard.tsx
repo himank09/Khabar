@@ -1,9 +1,12 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { startTransition, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Weather, WeatherKind } from "@/lib/today";
 import { useLang, useT } from "./I18n";
+import { saveLocation } from "./location";
 
-type Place = { name: string; region?: string; lat: number; lon: number };
+type Place = { name: string; region?: string; cc?: string; lat: number; lon: number };
+
 const RECENT_KEY = "kh_places";
 
 /** Layered, "3D" weather icon: lit gradients, a soft contact shadow, back and front clouds drifting at different depths. */
@@ -66,8 +69,8 @@ function CountUp({ value }: { value: number }) {
 }
 
 const POPULAR: Place[] = [
-  { name: "Delhi", lat: 28.61, lon: 77.21 }, { name: "Mumbai", lat: 19.08, lon: 72.88 }, { name: "Bengaluru", lat: 12.97, lon: 77.59 },
-  { name: "Kolkata", lat: 22.57, lon: 88.36 }, { name: "Chennai", lat: 13.08, lon: 80.27 }, { name: "London", lat: 51.51, lon: -0.13 },
+  { name: "Delhi", region: "Delhi", cc: "IN", lat: 28.61, lon: 77.21 }, { name: "Mumbai", region: "Maharashtra", cc: "IN", lat: 19.08, lon: 72.88 }, { name: "Bengaluru", region: "Karnataka", cc: "IN", lat: 12.97, lon: 77.59 },
+  { name: "Kolkata", region: "West Bengal", cc: "IN", lat: 22.57, lon: 88.36 }, { name: "Chennai", region: "Tamil Nadu", cc: "IN", lat: 13.08, lon: 80.27 }, { name: "London", lat: 51.51, lon: -0.13 },
   { name: "New York", lat: 40.71, lon: -74.01 }, { name: "Tokyo", lat: 35.68, lon: 139.69 }, { name: "Dubai", lat: 25.2, lon: 55.27 },
 ];
 const AQI_STOPS = ["#9fd8b0", "#e0c97a", "#e0a458", "#e8907c", "#d0839c", "#c25b5b"];
@@ -104,17 +107,23 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
   const [msg, setMsg] = useState("");
   const [searching, setSearching] = useState(false);
   const [more, setMore] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locErr, setLocErr] = useState("");
+  const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  async function load(p: Place, remember = true, speak = false) {
+  async function load(p: Place, remember = true, speak = false, src: "gps" | "search" = "search") {
     setBusy(true); setOpen(false); setQ(""); setSearching(false);
     try {
       const res = await fetch(`/api/weather?lat=${p.lat}&lon=${p.lon}&place=${encodeURIComponent(p.name)}&lang=${lang.code}`);
       if (!res.ok) throw new Error();
       const data = (await res.json()) as Weather;
-      setW(data);
+      setW({ ...data, source: src });
+      saveLocation(p, src);
+      // Near you and the local news panel are rendered on the server from the saved place: refresh them quietly.
+      startTransition(() => router.refresh());
       const said = `${t("weatherFor")} ${p.name}: ${data.temp}°, ${data.label}. ${data.tip}`;
       setMsg(said);
       if (speak) window.dispatchEvent(new CustomEvent("kh-say", { detail: said }));
@@ -133,8 +142,8 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
     try {
       const r = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]") as Place[];
       setRecent(r);
-      // Restore the last place this reader picked, if it differs from the IP guess.
-      if (r[0] && initial && r[0].name !== initial.place) load(r[0], false);
+      // Older visits saved places only in localStorage: move the last one into the cookie the server reads.
+      if (initial?.source === "ip" && !localStorage.getItem("kh_loc") && r[0]) load(r[0], false);
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -168,18 +177,20 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
   }
 
   function locate() {
-    setMsg(t("loading"));
-    const ipFallback = async () => {
-      setBusy(true);
-      try { const d = (await fetch(`/api/weather?lang=${lang.code}`).then((r) => r.json())) as Weather; if (d.temp != null) { setW(d); setMsg(`${t("weatherFor")} ${d.place}`); } }
-      finally { setBusy(false); }
-    };
-    if (!navigator.geolocation) return void ipFallback();
+    if (!navigator.geolocation) { setMsg(t("locUnsupported")); openSearch(); return; }
+    setLocating(true); setLocErr(""); setMsg(t("locFinding"));
     navigator.geolocation.getCurrentPosition(async (pos) => {
       const { latitude: lat, longitude: lon } = pos.coords;
-      const name = await fetch(`/api/places?lat=${lat}&lon=${lon}`).then((r) => r.json()).then((d) => d.name as string).catch(() => "My location");
-      load({ name, lat, lon });
-    }, () => void ipFallback(), { timeout: 8000, maximumAge: 600000 });
+      const r = await fetch(`/api/places?lat=${lat}&lon=${lon}`).then((x) => x.json()).catch(() => ({} as { name?: string; region?: string; cc?: string }));
+      setLocating(false);
+      await load({ name: r.name || t("myLocation"), region: r.region, cc: r.cc, lat, lon }, true, false, "gps");
+    }, (err) => {
+      setLocating(false);
+      // Never fall back to the network guess silently: say why, and offer search instead.
+      const m = err.code === 1 ? t("locDenied") : t("locFailed");
+      setMsg(m); setLocErr(m);
+      openSearch();
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 });
   }
 
   function onKey(e: React.KeyboardEvent) {
@@ -247,6 +258,22 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
               </div>
             )}
           </div>
+          {w && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+              {w.source === "ip" ? (
+                <>
+                  <span className="text-muted">{t("locApprox")}</span>
+                  <button type="button" onClick={locate} disabled={locating} className="state inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-semibold text-[var(--on-accent)] disabled:opacity-60">
+                    <span aria-hidden>◎</span>{locating ? t("locFinding") : t("locUseExact")}
+                  </button>
+                </>
+              ) : (
+                <span className="text-muted">{w.source === "gps" ? t("locFromDevice") : t("locSaved")}</span>
+              )}
+              <button type="button" onClick={openSearch} className="text-accent underline underline-offset-2">{t("changeLocation")}</button>
+              {locErr && <span role="alert" className="basis-full text-[var(--t-false)]">{locErr}</span>}
+            </div>
+          )}
           {w ? (
             <div className={`mt-1 flex items-center gap-3 transition-opacity duration-300 ${busy ? "opacity-50" : ""}`} aria-busy={busy}>
               {src(L!.point, "Windy (ECMWF)", t("forecast"), "tilt-sm -ml-1 flex items-center gap-2 rounded-2xl px-1 py-1",

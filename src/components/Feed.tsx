@@ -42,7 +42,7 @@ export function Feed({ initial, tab, q, city, updatedAt }: { initial: S[]; tab: 
     else track({ type: "tab_view", target: tab });
   }, [tab, q]);
 
-  // poll for new stories every 90s; show a pill instead of shifting content under the reader
+  // poll for new stories every 60s; show a pill instead of shifting content under the reader
   useEffect(() => {
     const known = new Set(initial.map((s) => s.id));
     const iv = setInterval(async () => {
@@ -52,7 +52,7 @@ export function Feed({ initial, tab, q, city, updatedAt }: { initial: S[]; tab: 
         const d: { stories: { id: number }[] } = await r.json();
         setFresh(d.stories.slice(0, 20).filter((s) => !known.has(s.id)).length);
       } catch {}
-    }, 90_000);
+    }, 60_000);
     return () => clearInterval(iv);
   }, [initial, tab]);
 

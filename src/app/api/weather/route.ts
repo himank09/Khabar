@@ -10,7 +10,9 @@ export async function GET(req: Request) {
   const lon = Number(u.searchParams.get("lon"));
   const place = (u.searchParams.get("place") || "").slice(0, 80) || "Selected place";
   const ok = u.searchParams.has("lat") && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+  // With coordinates the answer is the same for everyone and can sit in the CDN. Without them it depends on this
+  // reader's cookie or network, so it must never be cached and served to someone else.
   const w = ok ? await getWeatherAt(Math.round(lat * 100) / 100, Math.round(lon * 100) / 100, place) : await getWeather();
   if (!w) return NextResponse.json({ error: "weather unavailable" }, { status: 502 });
-  return NextResponse.json(await localizeWeather(w, (u.searchParams.get("lang") || "en").slice(0, 8)), { headers: { "cache-control": "public, s-maxage=600, stale-while-revalidate=600" } });
+  return NextResponse.json(await localizeWeather(w, (u.searchParams.get("lang") || "en").slice(0, 8)), { headers: { "cache-control": ok ? "public, s-maxage=600, stale-while-revalidate=300" : "private, no-store" } });
 }

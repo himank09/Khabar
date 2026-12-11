@@ -10,9 +10,9 @@ export async function GET(req: Request) {
   const lat = u.searchParams.get("lat"), lon = u.searchParams.get("lon");
   try {
     if (lat && lon) {
-      const r = await getJson<{ city?: string; locality?: string; principalSubdivision?: string; countryName?: string }>(
+      const r = await getJson<{ city?: string; locality?: string; principalSubdivision?: string; countryName?: string; countryCode?: string }>(
         `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${Number(lat)}&longitude=${Number(lon)}&localityLanguage=en`, { timeoutMs: 4000 });
-      return NextResponse.json({ name: r.city || r.locality || r.principalSubdivision || "My location" });
+      return NextResponse.json({ name: r.city || r.locality || r.principalSubdivision || "My location", region: r.principalSubdivision || "", cc: r.countryCode || "" }, { headers: { "cache-control": "private, no-store" } });
     }
     if (q.length < 2) return NextResponse.json({ results: [] });
     const lang = (u.searchParams.get("lang") || "en").slice(0, 5);

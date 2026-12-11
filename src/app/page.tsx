@@ -15,6 +15,9 @@ import { TranslationSeed } from "@/components/Translated";
 import { cachedCardTranslations } from "@/lib/translate";
 import { getFeed, lastIngest, type StoryCard as S } from "@/lib/queries";
 import { geoFromHeaders, IN_STATES } from "@/lib/geo";
+import { savedPlace } from "@/lib/loc";
+import { NearPrompt } from "@/components/NearPrompt";
+import { UpdatedAgo } from "@/components/UpdatedAgo";
 import { isStale, runIngest } from "@/lib/ingest";
 import { localHeadlines } from "@/lib/local";
 import { TABS } from "@/lib/tabs";
@@ -48,10 +51,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   const isFront = tab === "Top" && !q;
 
   // Lazy freshness guarantee: if the scheduled job is late, a visit kicks off ingestion in the background.
-  try { if (await isStale(14)) after(() => runIngest("lazy").catch(() => {})); } catch {}
+  try { if (await isStale(10)) after(() => runIngest("lazy").catch(() => {})); } catch {}
 
-  const geo = await geoFromHeaders();
-  const state = geo.country === "IN" && geo.region ? IN_STATES[geo.region] ?? null : null;
+  // A place the reader saved (GPS or search) wins over the network guess, which is often the ISP's city.
+  const saved = await savedPlace();
+  const ipGeo = await geoFromHeaders();
+  const geo = saved ? { country: saved.cc || null, region: null, city: saved.name } : ipGeo;
+  const state = saved ? (saved.region?.split(",")[0].trim() || null) : ipGeo.country === "IN" && ipGeo.region ? IN_STATES[ipGeo.region] ?? null : null;
   let stories: S[] = [];
   let local: Awaited<ReturnType<typeof localHeadlines>> = [];
   if (q) stories = await getFeed({ q, limit: 50 });
@@ -109,7 +115,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
           </Suspense>
           <section aria-labelledby="top-h" className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <h2 id="top-h" className="display text-3xl md:text-4xl">{t("tab.Top")}</h2>
+              <div><h2 id="top-h" className="display text-3xl md:text-4xl">{t("tab.Top")}</h2><UpdatedAgo at={run?.finished_at ? new Date(run.finished_at).toISOString() : null} className="mt-1" /></div>
               <Listen parts={briefing} label={t("briefing")} />
             </div>
             <Hero stories={hero} />
@@ -132,7 +138,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
           <h1 className="display mt-2 text-[clamp(40px,6vw,80px)] leading-[1.02]">
             {tab === "Near you" && (geo.city || state) ? <>{t("tab.Near you")} · <em className="kw">{geo.city || state}</em></> : <em className="kw">{t(`tab.${tab}`)}</em>}
           </h1>
-          <p className="mt-3 max-w-xl text-fg/70">{stories.length} {t("stories")}</p>
+          <p className="mt-3 flex max-w-xl flex-wrap items-center gap-3 text-fg/70">{stories.length} {t("stories")} <UpdatedAgo at={run?.finished_at ? new Date(run.finished_at).toISOString() : null} /></p>
+          {tab === "Near you" && <div className="mt-4"><NearPrompt place={geo.city || state} approximate={!saved} /></div>}
         </section>
       )}
 
