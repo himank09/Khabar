@@ -39,7 +39,7 @@ This was a 24-hour take-home. The brief asked for:
 | The brief asked for | What Khabar does |
 |---|---|
 | Ingest every 15 min | Ingests **every 5 minutes** through a self-restarting GitHub Actions loop, plus a background refresh whenever someone opens a page and the data is over 10 minutes old. Every page shows "Updated X min ago". |
-| X without the paid API | Three free strategies in a row (web GraphQL with a throwaway account's cookies, Nitter mirrors, then X's public embed timeline), plus 40+ newsroom RSS feeds, Google News India, Hacker News and Bluesky. |
+| X without the paid API | Three free strategies in a row (web GraphQL with a throwaway account's cookies, Nitter mirrors, then X's public embed timeline), plus 30 newsroom and Google News India feeds, Hacker News and Bluesky. |
 | Dedupe and cluster | Gemini embeddings plus headline matching merge every outlet and X post about one event into **one card**, with the outlets and posts in a timeline. |
 | Summaries with links | *What we know / Still unclear / Why it matters*, an "Explain like I'm 12" version, a catchy headline **and** a neutral one, with every source one tap away. |
 | (not asked) | **A trust engine**: every story is rated Verified, Likely true, Developing, Unverified, Disputed, Likely false or False, with a 0–100 score and a plain-words "Why this rating" panel. |
@@ -158,7 +158,7 @@ The analytics are first-party, with no third-party trackers. The browser keeps a
 ```mermaid
 flowchart LR
   subgraph Sources
-    RSS[40+ newsroom RSS feeds]
+    RSS[Newsroom RSS feeds]
     GN[Google News India]
     X[X: 14 newsroom and official accounts]
     COM[Hacker News · Bluesky]
