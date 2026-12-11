@@ -211,3 +211,7 @@ html.script-other [class*="tracking-"] { letter-spacing: normal !important; }
 @keyframes wx-flash { 0%, 100% { opacity: 1 } 46% { opacity: .2 } 50% { opacity: 1 } }
 @keyframes wx-swap { from { opacity: 0; transform: translateY(6px) scale(.97) } }
 @media (prefers-reduced-motion: reduce) { .wx-sun, .wx-pulse, .wx-cloud, .wx-cloud-back, .wx-drop, .wx-flash, .wx-swap { animation: none } }
+
+/* air-quality colours are a fixed scale; on paper they are darkened so the text keeps AA contrast */
+.aqi-c { color: var(--aqi); }
+html:not(.dark) .aqi-c { color: color-mix(in srgb, var(--aqi) 50%, #17130e); }

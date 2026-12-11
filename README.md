@@ -77,7 +77,7 @@ Uses Vercel's IP geolocation (city and state) to show stories about your area, p
 ## Design
 
 My first version used a different colour for every section. It looked busy, almost childish, so I threw that out. The current design follows Google's Material 3 "expressive" ideas, seeded from one palette:
-- **One palette**: ink background, ivory text and a single amber accent. Surfaces are tonal steps of the ink colour instead of borders and blur. Green, amber, grey and red appear only where they carry meaning: trust levels, markets and air quality.
+- **Newsprint, light or dark**: warm paper, ink-black text and one deep red, with a warm-charcoal dark version. A Light / Dark / System switch sits in the top bar (and in the accessibility panel). System follows your device live, the choice is remembered, and it is applied before the first paint, so there is no flash. Green, amber, grey and red appear only where they carry meaning (trust levels, markets, air quality), in a darker shade on paper and a lighter one in the dark, so both pass WCAG AA.
 - **The masthead is written the way the word breaks down**: *Kha · aa · bar*, like a sandhi-viched, with a small ख़बर gloss next to it.
 - **Everything is vertical.** Sections are listed in a sticky sidebar on desktop and a dropdown on phones. Stories sit in 2–3 column grids, so nothing is cut off at the edge of the screen.
 - **Trust you can see from across the room.** Every story picture carries a ring gauge with the trust score and an icon (✓ verified, clock for developing, ? unverified, warning for false), and every card has a thin edge line in its trust colour.
@@ -152,7 +152,9 @@ The settings are saved in your browser and applied before the first paint, so th
 ## More screenshots
 
 <p>
-<img src="docs/screenshots/story-top.png" alt="Story page header" width="49%" />
+<img src="docs/screenshots/story-top.png" alt="Story page header, light" width="49%" />
+<img src="docs/screenshots/story-dark.png" alt="Story page header, dark" width="49%" />
+<img src="docs/screenshots/home-dark.png" alt="Home page in dark mode" width="49%" />
 <img src="docs/screenshots/story-body.png" alt="Story summary with what we know, still unclear and why it matters" width="49%" />
 <img src="docs/screenshots/ask-answer.png" alt="Ask the news with cited answers" width="49%" />
 <img src="docs/screenshots/home-weather.png" alt="Weather card for your city" width="49%" />

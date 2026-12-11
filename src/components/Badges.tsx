@@ -31,7 +31,7 @@ export function VerifyPill({ c, withDetail = false }: { c: Counts; withDetail?: 
       className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${LEVEL_STYLE[v.level]}`}>
       <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${DOT[v.level]} ${v.level === "developing" ? "animate-pulse" : ""}`} />
       {label}
-      {c.trust && <span aria-hidden className="font-mono tabular-nums opacity-70">· {c.trust.score}</span>}
+      {c.trust && <span aria-hidden className="font-mono tabular-nums">· {c.trust.score}</span>}
       {withDetail && <span className="font-normal opacity-80">· {v.detail}</span>}
     </span>
   );

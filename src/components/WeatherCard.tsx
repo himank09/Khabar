@@ -281,7 +281,7 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
               {pill(L.wind, "Windy", t("wind"), <><CountUp value={w.wind} /> km/h <span aria-hidden className="inline-block transition-transform duration-700" style={{ transform: `rotate(${w.windDir + 180}deg)` }}>↑</span></>, "≋")}
               {pill(L.rain, "Windy", t("rainChance"), <><CountUp value={w.rainChance} />%</>, "☂")}
               {pill(L.uv, "Windy", t("uv"), <>{w.uv} · {uvWord(w.uv)}</>, "☀")}
-              {aqi && pill(L.aqi, "WAQI (aqicn.org)", "AQI", <span style={{ color: aqi.color }}><CountUp value={w.aqi ?? 0} /> · {t(aqi.key)}</span>, "◍")}
+              {aqi && pill(L.aqi, "WAQI (aqicn.org)", "AQI", <span className="aqi-c" style={{ ["--aqi" as string]: aqi.color }}><CountUp value={w.aqi ?? 0} /> · {t(aqi.key)}</span>, "◍")}
               {pill(L.sun, "timeanddate.com", `${t("sunrise")}/${t("sunset")}`, <>{hhmm(w.sunrise)}–{hhmm(w.sunset)}</>, "◐")}
             </div>
           </div>
@@ -311,8 +311,8 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
                 <p className="rounded-[16px] bg-accent/[.09] px-3.5 py-2.5 text-sm text-fg/90"><span aria-hidden className="mr-1.5 text-accent">✦</span>{w.tip}</p>
                 {aqi && src(L.aqi, "WAQI (aqicn.org)", t("airQuality"), "tilt-sm mt-2 block rounded-[16px] bg-[var(--s2)] p-3",
                   <>
-                    <span className="flex items-baseline justify-between gap-2 text-[11px] uppercase tracking-wider text-muted">{t("airQuality")} (US AQI)<span className="normal-case" style={{ color: aqi.color }}>{t(aqi.key)}</span></span>
-                    <span className="mt-1 flex items-baseline gap-3"><span className="font-mono text-2xl" style={{ color: aqi.color }}>{w.aqi}</span>
+                    <span className="flex items-baseline justify-between gap-2 text-[11px] uppercase tracking-wider text-muted">{t("airQuality")} (US AQI)<span className="aqi-c normal-case" style={{ ["--aqi" as string]: aqi.color }}>{t(aqi.key)}</span></span>
+                    <span className="mt-1 flex items-baseline gap-3"><span className="aqi-c font-mono text-2xl" style={{ ["--aqi" as string]: aqi.color }}>{w.aqi}</span>
                       {w.pm25 != null && <span className="text-xs text-muted">PM2.5 <b className="font-mono text-fg/85">{w.pm25}</b></span>}
                       {w.pm10 != null && <span className="text-xs text-muted">PM10 <b className="font-mono text-fg/85">{w.pm10}</b></span>}</span>
                     <span className="relative mt-2 block h-1.5 rounded-full" aria-hidden style={{ background: `linear-gradient(90deg, ${AQI_STOPS.join(",")})` }}>
