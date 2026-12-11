@@ -84,7 +84,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   const rails: { cat: string; list: S[] }[] = [];
   if (isFront) {
     const top = stories.slice(0, 14);
-    hero = [...top.filter((s) => s.image), ...top.filter((s) => !s.image)].slice(0, 5);
+    // real photos first, then Wikimedia images, then AI illustrations, then none
+    const rank = (s: S) => (!s.image ? 3 : s.image.includes("image.pollinations.ai") ? 2 : s.image.includes("upload.wikimedia.org") ? 1 : 0);
+    hero = [...top].sort((a, b) => rank(a) - rank(b)).slice(0, 5);
     const used = new Set(hero.map((s) => s.id));
     for (const cat of RAIL_ORDER) {
       const list = pool.filter((s) => s.category === cat && !used.has(s.id)).slice(0, 10);

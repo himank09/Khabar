@@ -19,17 +19,20 @@ export function Visual({ src, id, category, word, alt = "", className = "", eage
   const [fit, setFit] = useState<"cover" | "contain">("cover");
   const frame = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  // pictures we found ourselves are labelled, so an illustration is never mistaken for a news photo
+  const credit = src?.includes("image.pollinations.ai") ? "AI illustration" : src?.includes("upload.wikimedia.org") ? "Image: Wikimedia Commons" : null;
   const usable = src && /^https:\/\//.test(src) && !/(placeholder|default[-_]?image|blank\.gif|spacer|1x1|logo)/i.test(src);
 
   // The picture may finish (or fail) loading before React hydrates and attaches onLoad/onError: check once on mount.
   useEffect(() => {
     const i = img.current;
     if (!i || !i.complete) return;
-    if (!i.naturalWidth) setBroken(true); else check(i);
+    if (!i.naturalWidth) setBroken(true); else { check(i); setLoaded(true); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function onLoad(e: React.SyntheticEvent<HTMLImageElement>) { check(e.currentTarget); }
+  function onLoad(e: React.SyntheticEvent<HTMLImageElement>) { check(e.currentTarget); setLoaded(true); }
 
   function check(i: HTMLImageElement) {
     if (i.naturalWidth < 120 || i.naturalHeight < 80) return setBroken(true);
@@ -53,7 +56,8 @@ export function Visual({ src, id, category, word, alt = "", className = "", eage
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img ref={img} src={src} alt={alt} referrerPolicy="no-referrer" loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"}
             onError={() => setBroken(true)} onLoad={onLoad}
-            className={`absolute inset-0 h-full w-full ${fit === "contain" ? "object-contain" : "object-cover object-[50%_25%]"}`} />
+            className={`absolute inset-0 h-full w-full transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"} ${fit === "contain" ? "object-contain" : "object-cover object-[50%_25%]"}`} />
+          {credit && loaded && <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-medium tracking-wide text-white">{credit}</span>}
         </>
       )}
     </div>

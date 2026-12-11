@@ -1,5 +1,5 @@
 import { refreshTodayLine } from "./today";
-import { enrichImages } from "./ogimage";
+import { enrichImages, fillMissingImages } from "./ogimage";
 import { ensureSchema, sql } from "./db";
 import { COMMUNITY_SOURCES, RSS_SOURCES } from "./sources";
 import { fetchRss } from "./fetchers/rss";
@@ -111,7 +111,7 @@ export async function runIngest(trigger = "cron") {
     }
     await refreshClusterStats([...touched]);
     // 4b) Photos for top stories whose feeds carried none
-    const imagesFound = await enrichImages(15, Date.now() + 6000).catch(() => 0);
+    const imagesFound = (await enrichImages(15, Date.now() + 5000).catch(() => 0)) + (await fillMissingImages(40, Date.now() + 4000).catch(() => 0));
 
     // 5) Summarise changed clusters within the remaining time budget
     const budgetEnd = t0 + Number(process.env.INGEST_BUDGET_MS || 40000);
