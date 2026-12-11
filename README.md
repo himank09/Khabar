@@ -12,6 +12,64 @@
 
 ---
 
+## The brief, and what I built
+
+**What was asked:** a live news site that pulls X and other sources at least every 15 minutes, removes duplicates, clusters reports of the same event, summarises each story with links to every source, and has an analytics dashboard for the operator.
+
+**What I built on top of that:**
+
+| Area | What it does |
+|---|---|
+| Freshness | Ingestion every **5 minutes** (a self-restarting GitHub Actions loop, plus a refresh whenever a page opens and the data is over 10 minutes old). "Updated X min ago" on every page. |
+| Clustering | Embeddings + lexical matching merge every outlet and X post about one event into one card. |
+| Trust engine | A score and label (Verified, Developing, Unverified, False) from independent outlet groups, track records, X and community signal and fact-check matches, with "Why this rating" in plain words. |
+| Pictures | Missing photos are filled with the Wikipedia image of the story's main person or place, otherwise a clearly labelled **AI illustration**. Fixed frames that keep faces in. |
+| Languages | 50 languages (all 22 scheduled Indian languages), translating the news itself, with a searchable picker and right-to-left support. |
+| Accessibility | WCAG 2.1 AA (axe: 0 violations, light and dark), voice mode, read-aloud, text size, contrast, easy-read font, reduced motion. |
+| Location | Exact location (GPS, with a clear message if it's blocked) or any city by search, saved for weather, Near you and local news. |
+| Today | One-line summary of the day, What's special today, weather with clickable sources, markets, live scores. |
+| Themes | Newsprint light and dark, plus a Light / Dark / System switch. |
+| Ask | Questions answered from the stored stories, with citations. |
+| Admin | Readers, clicks, read time, searches, ingestion health per run and source, LLM usage. |
+
+```mermaid
+flowchart LR
+  A[GitHub Actions loop, every 5 min] --> B[/api/cron/ingest/]
+  V[Page visit, data > 10 min old] --> B
+  B --> C[Fetch 40+ RSS feeds, Google News, X, HN, Bluesky]
+  C --> D[Embed + cluster]
+  D --> E[Gemini: summaries, headlines, translations]
+  D --> F[Trust engine + fact-checks]
+  D --> G[Pictures: og:image, Wikipedia, AI]
+  E & F & G --> H[(Neon Postgres)]
+  H --> I[Next.js on Vercel: home, story, Ask, admin]
+```
+
+### Problems I hit and how I solved them
+- **X without the paid API:** public embed timelines and Nitter mirrors, with optional throwaway-account cookies for steadier coverage.
+- **Cron stalls:** GitHub's scheduler went quiet for hours (I measured gaps of up to 7 hours). One long-running Actions job now ingests every 5 minutes and starts the next run of itself; measured gaps since: exactly 5 minutes.
+- **Gemini free-tier limits:** batched calls (20 stories per translation call), summaries only when a story changes, Groq as a fallback, and graceful extractive text when both are busy.
+- **Faces cut off in photos:** fixed aspect frames cropped from the top, and pictures with a very different shape shown whole over a blurred copy.
+- **Wrong location:** the network guess is the ISP's city, so the reader's GPS or searched city is saved in a cookie and used by the server everywhere.
+- **Reddit 403 from Vercel:** community signal comes from Hacker News and Bluesky instead.
+- **Pictures missing for Google News items:** their links carry no image, so I fill them from Wikipedia or a labelled AI illustration, never passing an illustration off as a photo.
+
+## Install and run it on your own computer
+
+You need Node.js 20+, a free Neon Postgres database and a free Gemini API key.
+
+```bash
+git clone https://github.com/himank09/Khabar.git && cd Khabar
+cp .env.example .env.local      # fill in DATABASE_URL, GEMINI_API_KEY, ADMIN_PASSWORD, CRON_SECRET
+npm install
+npm run build && npm start      # or: npm run dev
+# first ingest (the database tables create themselves):
+curl -H "Authorization: Bearer YOUR_CRON_SECRET" http://localhost:3000/api/cron/ingest
+```
+Open http://localhost:3000. The admin dashboard is at /admin.
+
+---
+
 ## Why I built this
 
 Most news apps hand you an endless stream of links. The same story shows up from ten outlets, wrapped in ten clickbait headlines, and nothing tells you which parts are actually confirmed. In India this gets worse, because a lot of news breaks first on X as a one-line post from ANI or PTI, and it can be hours before a newsroom writes it up properly.
