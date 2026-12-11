@@ -225,7 +225,7 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
 
   return (
     <section id="weather" aria-labelledby="wx-h" data-speak={w ? `${t("weatherFor")} ${w.place}: ${w.temp}°, ${w.label}. ${w.tip}` : undefined}
-      className="tilt-card relative scroll-mt-24 rounded-[28px] bg-[var(--s1)] p-4 md:p-5">
+      className={`tilt-card relative scroll-mt-24 rounded-[28px] bg-[var(--s1)] p-4 md:p-5 ${searching ? "z-30" : ""}`}>
       <h2 id="wx-h" className="sr-only">{t("weather")}</h2>
       <p className="sr-only" aria-live="polite">{msg}</p>
 
@@ -242,7 +242,7 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
                 </span>
               </button>
             ) : (
-              <div className="rise">
+              <div className="rise relative z-40">
                 <label htmlFor="wx-search" className="sr-only">{t("searchPlace")}</label>
                 <input id="wx-search" ref={input} value={q} onChange={(e) => onType(e.target.value)} onKeyDown={onKey} onFocus={() => results.length && setOpen(true)}
                   onBlur={() => setTimeout(() => { setOpen(false); if (!q) setSearching(false); }, 180)}
@@ -251,7 +251,7 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
                   placeholder={t("searchPlace")} autoComplete="off"
                   className="h-11 w-full rounded-full bg-[var(--s3)] px-4 text-base outline-none ring-2 ring-accent/60 placeholder:text-muted" />
                 {open && (
-                  <ul id={listId} role="listbox" className="absolute inset-x-0 top-12 z-30 overflow-hidden rounded-[20px] bg-[var(--s3)] py-1 shadow-2xl">
+                  <ul id={listId} role="listbox" className="absolute inset-x-0 top-12 z-50 max-h-72 overflow-y-auto rounded-[20px] bg-[var(--card-solid)] py-1 shadow-2xl ring-1 ring-[var(--line)]" data-lenis-prevent>
                     {results.length ? results.map((p, i) => (
                       <li key={p.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}
                         onMouseDown={(e) => { e.preventDefault(); load(p); }}

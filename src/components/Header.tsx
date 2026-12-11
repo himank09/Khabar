@@ -42,7 +42,7 @@ export function Header() {
           <div className="relative w-full max-w-xs">
             <label htmlFor="site-search" className="sr-only">{t("search")}</label>
             <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 fill-muted"><path d="M8.5 3a5.5 5.5 0 014.38 8.82l3.65 3.65a.75.75 0 11-1.06 1.06l-3.65-3.65A5.5 5.5 0 118.5 3zm0 1.5a4 4 0 100 8 4 4 0 000-8z" /></svg>
-            <input id="site-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")}
+            <input id="site-search" type="search" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")}
               className="h-10 w-full rounded-full bg-[var(--s2)] pl-10 pr-3 text-sm outline-none transition placeholder:text-muted focus:bg-[var(--s3)] focus:ring-2 focus:ring-accent/50" />
           </div>
         </form>

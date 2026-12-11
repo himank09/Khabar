@@ -102,10 +102,10 @@ export function AskChat() {
         <div ref={endRef} />
       </div>
       <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="sticky bottom-4 mt-4">
-        <div className="glass-strong flex items-center gap-2 rounded-full p-1.5 pl-5 shadow-[0_20px_60px_-20px_rgba(0,0,0,.8)] focus-within:border-accent/60">
+        <div className="field glass-strong flex items-center gap-2 rounded-full p-1.5 pl-5 shadow-[0_20px_50px_-24px_rgba(0,0,0,.45)]">
           <label htmlFor="ask-input" className="sr-only">{t("askTheNews")}</label>
-          <input id="ask-input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask about any story…" className="h-10 flex-1 bg-transparent outline-none" autoFocus />
-          <button disabled={busy || !input.trim()} className="h-10 rounded-full bg-accent px-5 text-sm font-semibold text-[var(--on-accent)] shadow-[0_0_24px_-6px_var(--accent)] transition disabled:opacity-40">{t("ask")}</button>
+          <input id="ask-input" value={input} onChange={(e) => setInput(e.target.value)} placeholder={t("askPlaceholder")} autoComplete="off" className="h-10 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted" autoFocus />
+          <button disabled={busy || !input.trim()} className="state h-10 shrink-0 rounded-full bg-accent px-5 text-sm font-semibold text-[var(--on-accent)] transition hover:brightness-110 active:scale-[.97] disabled:opacity-40">{t("ask")}</button>
         </div>
       </form>
     </div>

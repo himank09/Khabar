@@ -28,7 +28,12 @@ html.a11y-contrast img { filter: none !important; }
 html.a11y-dyslexia body, html.a11y-dyslexia .display, html.a11y-dyslexia .kw, html.a11y-dyslexia .kw-solid { font-family: var(--font-a11y), var(--font-geist), sans-serif !important; font-style: normal !important; letter-spacing: .02em; word-spacing: .08em; }
 html.a11y-spacing p, html.a11y-spacing li { line-height: 2 !important; letter-spacing: .02em; }
 html.a11y-motion *, html.a11y-motion *::before, html.a11y-motion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 3px; }
+/* the outline follows each element's own radius; text fields draw focus on their rounded container instead */
+:focus:not(:focus-visible) { outline: none; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible, textarea:focus-visible { outline: none; }
+.field { transition: box-shadow .2s var(--ease-std), background-color .2s var(--ease-std); }
+.field:focus-within { box-shadow: 0 0 0 2px var(--accent); }
 .skip-link { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--accent); color: var(--on-accent); padding: 10px 16px; border-radius: 9999px; font-weight: 600; transition: top .2s; }
 .skip-link:focus { top: 12px; }
 .sr-only-focusable:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
