@@ -11,12 +11,48 @@ import { saveLanguage, useLang, useT } from "./I18n";
  * - Speaks whatever gets focus (cards announce position, trust and headline).
  * - Keys: J/K or ↓/↑ move between stories, Enter opens, R reads, S stops, B goes back, M listens for a command.
  * - Voice commands (where the browser supports speech recognition): next, previous, open, read this, go back,
- *   top stories, any section name, weather, weather in <city>, change language to <language>, stop, ask <question>.
+ *   top stories, any section name, weather, weather in <city>, stop, ask <question>, and language switching in many
+ *   phrasings ("switch to Tamil", "speak in Hindi", "हिंदी में बोलो", or a language name alone).
+ * - Language: a picker in the voice panel (L focuses it). Speech, recognition, the interface and the news all switch together.
  * - A caption box shows what was heard and what is being spoken.
  * When it's off it does nothing, so real screen readers (TalkBack, VoiceOver, NVDA) work on the page's own semantics.
  */
 
-type SR = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+type SR = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
+
+/** Best voice installed for a BCP-47 tag: exact match, then same base language. Never falls back to another language. */
+function pickVoice(tag: string) {
+  if (typeof speechSynthesis === "undefined") return null;
+  const vs = speechSynthesis.getVoices();
+  const base = tag.split("-")[0].toLowerCase();
+  return vs.find((v) => v.lang.toLowerCase() === tag.toLowerCase()) ?? vs.find((v) => v.lang.toLowerCase().split(/[-_]/)[0] === base) ?? null;
+}
+
+// Language names people say in Hindi or other common forms, mapped to our codes.
+const LANG_ALIASES: Record<string, string> = {
+  "english": "en", "angrezi": "en", "अंग्रेजी": "en", "अंग्रेज़ी": "en", "इंग्लिश": "en", "hindi": "hi", "हिंदी": "hi", "हिन्दी": "hi",
+  "तमिल": "ta", "तेलुगु": "te", "बंगाली": "bn", "बांग्ला": "bn", "bangla": "bn", "मराठी": "mr", "गुजराती": "gu", "पंजाबी": "pa",
+  "कन्नड़": "kn", "मलयालम": "ml", "उर्दू": "ur", "उड़िया": "or", "ओड़िया": "or", "नेपाली": "ne", "farsi": "fa", "mandarin": "zh",
+};
+const LANG_TRIGGER = /\b(?:language|voice|speak|switch|change|talk)\b|भाषा|बोलो|बोलिए|बदलो|बदलें|زبان/;
+
+/** "switch to Tamil", "speak in Hindi", "language Bengali", "हिंदी में बोलो", or just a language name on its own. */
+export function langFromCommand(c: string): string | null {
+  const text = c.toLowerCase().replace(/[.?!।]+$/, "").trim();
+  const find = () => {
+    for (const [k, code] of Object.entries(LANG_ALIASES)) if (text.includes(k)) return code;
+    for (const l of LANGS) {
+      const names = [l.name.toLowerCase(), l.name.toLowerCase().split(/[\s(]/)[0], l.native.toLowerCase()];
+      if (names.some((n) => n.length > 2 && text.includes(n))) return l.code;
+    }
+    return null;
+  };
+  const code = find();
+  if (!code) return null;
+  const l = LANGS.find((x) => x.code === code)!;
+  const alone = [l.name.toLowerCase(), l.native.toLowerCase(), ...Object.keys(LANG_ALIASES).filter((k) => LANG_ALIASES[k] === code)].includes(text);
+  return alone || LANG_TRIGGER.test(text) || /^(?:in|into)\s/.test(text) ? code : null;
+}
 
 function describe(el: Element, t: (k: string) => string): string {
   const story = el.closest("[data-story]");
@@ -42,18 +78,45 @@ export function VoiceMode() {
   const [listening, setListening] = useState(false);
   const [canListen, setCanListen] = useState(false);
   const rec = useRef<SR | null>(null);
+  const [hasVoice, setHasVoice] = useState(true);
+  const [pending, setPending] = useState<string | null>(null);
+  const switchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const say = useCallback((text: string) => {
+  // Speak in the reader's language (or `tag`), with a voice for that language only. If the device has none,
+  // set the language and let the browser choose (Chrome and Edge have online voices for most languages).
+  const say = useCallback((text: string, tag?: string) => {
     if (!text || typeof speechSynthesis === "undefined") return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    const voices = speechSynthesis.getVoices();
-    const v = voices.find((x) => x.lang === lang.speech) || voices.find((x) => x.lang.startsWith(lang.code)) || voices.find((x) => x.lang.startsWith("en"));
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang.speech;
+    const want = tag ?? lang.speech;
+    const v = pickVoice(want);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = want;
     u.rate = 1.02;
     speechSynthesis.speak(u);
     setSaid(text);
   }, [lang]);
+
+  // Track whether this device has a voice for the current language (voices load asynchronously in Chrome).
+  useEffect(() => {
+    if (typeof speechSynthesis === "undefined") return;
+    const check = () => setHasVoice(speechSynthesis.getVoices().length === 0 || !!pickVoice(lang.speech));
+    check();
+    speechSynthesis.addEventListener?.("voiceschanged", check);
+    return () => speechSynthesis.removeEventListener?.("voiceschanged", check);
+  }, [lang.speech]);
+
+  /** Switch the whole site (news, interface, speech and voice commands) to another language, announced in that language. */
+  const switchLang = useCallback((code: string, delay = 0) => {
+    const l = LANGS.find((x) => x.code === code);
+    if (!l) return;
+    setPending(code);
+    say(l.native === l.name ? l.name : `${l.native}, ${l.name}`, l.speech);
+    if (switchTimer.current) clearTimeout(switchTimer.current);
+    switchTimer.current = setTimeout(() => {
+      if (l.code !== lang.code) { saveLanguage(l.code); router.refresh(); }
+      setPending(null);
+    }, delay);
+  }, [lang.code, router, say]);
 
   useEffect(() => {
     setOn(readA11y().voice);
@@ -115,11 +178,8 @@ export function VoiceMode() {
       w?.scrollIntoView({ behavior: "smooth", block: "start" });
       return say(w?.getAttribute("data-speak") ?? "");
     }
-    if ((m = c.match(/(?:language|भाषा)\s+(?:to\s+)?(.+?)(?:\s+(?:करो|कर दो))?$/))) {
-      const name = m[1].trim();
-      const l = LANGS.find((x) => x.name.toLowerCase().startsWith(name) || x.native.toLowerCase() === name);
-      if (l) { saveLanguage(l.code); router.refresh(); return say(l.native); }
-    }
+    const code = langFromCommand(c);
+    if (code) return switchLang(code);
     if (has("next", "अगली", "अगला")) return move(1);
     if (has("previous", "back one", "पिछली", "पिछला")) return move(-1);
     if (has("open", "खोलो", "खोलें")) return (document.activeElement as HTMLElement | null)?.click();
@@ -130,7 +190,7 @@ export function VoiceMode() {
     const tab = TABS.find((x) => c.includes(x.toLowerCase()) || c.includes(t(`tab.${x}`).toLowerCase()));
     if (tab) { router.push(tab === "Top" ? "/" : `/?tab=${encodeURIComponent(tab)}`); return say(t(`tab.${tab}`)); }
     say(t("notUnderstood"));
-  }, [ask, move, readCurrent, router, say, stop, t]);
+  }, [ask, move, readCurrent, router, say, stop, switchLang, t]);
 
   const listen = useCallback(() => {
     const W = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
@@ -142,11 +202,23 @@ export function VoiceMode() {
     r.lang = lang.speech; r.interimResults = false; r.continuous = false;
     r.onresult = (e) => command(e.results[0][0].transcript);
     r.onend = () => setListening(false);
-    r.onerror = () => setListening(false);
+    r.onerror = (e) => {
+      setListening(false);
+      // Some browsers can't recognise every language: fall back to Indian English so commands still work.
+      if (e?.error === "language-not-supported" && r.lang !== "en-IN") {
+        setHeard(`${lang.native}: voice commands not supported here, listening in English`);
+        const r2 = new Ctor();
+        r2.lang = "en-IN"; r2.interimResults = false; r2.continuous = false;
+        r2.onresult = r.onresult; r2.onend = () => setListening(false); r2.onerror = () => setListening(false);
+        rec.current = r2;
+        setListening(true);
+        try { r2.start(); } catch { setListening(false); }
+      }
+    };
     rec.current = r;
     setListening(true); setHeard(t("listening"));
     try { r.start(); } catch { setListening(false); }
-  }, [command, lang.speech, t]);
+  }, [command, lang.speech, lang.native, t]);
 
   // Alt+V toggles voice mode anywhere (announced via speech and a live region).
   useEffect(() => {
@@ -176,11 +248,16 @@ export function VoiceMode() {
       else if (k === "s") { e.preventDefault(); stop(); }
       else if (k === "b") { e.preventDefault(); history.back(); }
       else if (k === "m" && canListen) { e.preventDefault(); listen(); }
+      else if (k === "l") {
+        e.preventDefault();
+        document.getElementById("kh-voice-lang")?.focus();
+        say(`${t("language")}: ${lang.native}`);
+      }
     };
     document.addEventListener("focusin", focus);
     document.addEventListener("keydown", keys);
     return () => { document.removeEventListener("focusin", focus); document.removeEventListener("keydown", keys); };
-  }, [on, say, t, move, readCurrent, stop, listen, canListen]);
+  }, [on, say, t, move, readCurrent, stop, listen, canListen, lang.native]);
 
   if (!on) return <div className="sr-only" aria-live="polite" />;
   return (
@@ -193,10 +270,26 @@ export function VoiceMode() {
           </svg>
         </button>
       )}
-      <div className="rise min-w-0 rounded-[20px] bg-[var(--s3)] px-4 py-2.5 text-sm shadow-[0_12px_30px_-12px_rgba(0,0,0,.9)]" aria-hidden>
-        <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent">{t("voiceMode")} · Alt+V</p>
-        {heard && <p className="mt-1 line-clamp-2 text-fg/70"><span className="text-muted">{t("heard")}:</span> {heard}</p>}
-        {said && <p className="mt-0.5 line-clamp-3 text-fg"><span className="text-muted">{t("speaking")}:</span> {said}</p>}
+      <div className="rise min-w-0 rounded-[20px] bg-[var(--s3)] px-4 py-2.5 text-sm shadow-[0_12px_30px_-12px_rgba(0,0,0,.9)]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p className="font-mono text-[10px] uppercase tracking-[.18em] text-accent" aria-hidden>{t("voiceMode")} · Alt+V</p>
+          <label className="flex items-center gap-1.5 text-xs text-muted">
+            <span aria-hidden>🗣</span>
+            <span className="sr-only">{t("language")}</span>
+            <select id="kh-voice-lang" value={pending ?? lang.code} onChange={(e) => switchLang(e.target.value, 700)}
+              className="max-w-[11rem] cursor-pointer rounded-full border border-line bg-[var(--s2)] px-2 py-1 text-xs text-fg">
+              {LANGS.map((l) => (
+                <option key={l.code} value={l.code} lang={l.code}>{l.native === l.name ? l.name : `${l.native} · ${l.name}`}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div aria-hidden>
+          {heard && <p className="mt-1 line-clamp-2 text-fg/70"><span className="text-muted">{t("heard")}:</span> {heard}</p>}
+          {said && <p className="mt-0.5 line-clamp-3 text-fg"><span className="text-muted">{t("speaking")}:</span> {said}</p>}
+          {!hasVoice && <p className="mt-1 text-xs text-muted">No {lang.name} voice is installed on this device, so the browser picks one. Add it in your system&apos;s speech settings for the best sound.</p>}
+          <p className="mt-1 text-[11px] text-muted">Say &ldquo;switch to {lang.code === "hi" ? "English" : "Hindi"}&rdquo; or press L to change language.</p>
+        </div>
       </div>
     </div>
   );
