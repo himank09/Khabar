@@ -3,7 +3,7 @@ import { startTransition, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Weather, WeatherKind } from "@/lib/today";
 import { useLang, useT } from "./I18n";
-import { saveLocation } from "./location";
+import { locErrorKey, locateMe, saveLocation } from "./location";
 
 type Place = { name: string; region?: string; cc?: string; lat: number; lon: number };
 
@@ -176,21 +176,19 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
     }, 220);
   }
 
-  function locate() {
-    if (!navigator.geolocation) { setMsg(t("locUnsupported")); openSearch(); return; }
+  async function locate() {
     setLocating(true); setLocErr(""); setMsg(t("locFinding"));
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      const { latitude: lat, longitude: lon } = pos.coords;
-      const r = await fetch(`/api/places?lat=${lat}&lon=${lon}`).then((x) => x.json()).catch(() => ({} as { name?: string; region?: string; cc?: string }));
+    try {
+      const p = await locateMe();
       setLocating(false);
-      await load({ name: r.name || t("myLocation"), region: r.region, cc: r.cc, lat, lon }, true, false, "gps");
-    }, (err) => {
+      await load(p, true, false, "gps");
+    } catch (e) {
       setLocating(false);
-      // Never fall back to the network guess silently: say why, and offer search instead.
-      const m = err.code === 1 ? t("locDenied") : t("locFailed");
+      // Never fall back to the network guess silently: say exactly what went wrong, and offer search instead.
+      const m = t(locErrorKey(e));
       setMsg(m); setLocErr(m);
       openSearch();
-    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 });
+    }
   }
 
   function onKey(e: React.KeyboardEvent) {
@@ -299,10 +297,10 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
         {/* right: next hours, metric pills */}
         {w && L && (
           <div className="min-w-0 space-y-3">
-            <ol key={w.place} className="grid grid-cols-8 gap-1" aria-label={t("next12")}>
+            <ol key={w.place} className="grid grid-cols-6 gap-1 xl:grid-cols-8" aria-label={t("next12")}>
               {w.hourly.slice(0, 8).map((h, i) => (
-                <li key={h.time} className={`wx-swap ${i > 5 ? "hidden sm:block" : ""}`} style={{ animationDelay: `${i * 25}ms` }}>
-                  {src(L.point, "Windy (ECMWF)", `${i === 0 ? t("now") : hhmm(h.time)} ${h.temp}°`, "tilt-sm flex flex-col items-center rounded-[14px] bg-[var(--s2)] py-1.5 text-center",
+                <li key={h.time} className={`wx-swap min-w-0 ${i > 5 ? "hidden xl:block" : ""}`} style={{ animationDelay: `${i * 25}ms` }}>
+                  {src(L.point, "Windy (ECMWF)", `${i === 0 ? t("now") : hhmm(h.time)} ${h.temp}°`, "tilt-sm flex min-w-0 flex-col items-center overflow-hidden rounded-[14px] bg-[var(--s2)] py-1.5 text-center",
                     <>
                       <span className="text-[10px] text-muted">{i === 0 ? t("now") : hhmm(h.time)}</span>
                       <WeatherIcon kind={h.kind} isDay={h.isDay} className="my-0.5 h-6 w-6" />

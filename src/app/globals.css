@@ -215,3 +215,8 @@ html.script-other [class*="tracking-"] { letter-spacing: normal !important; }
 /* air-quality colours are a fixed scale; on paper they are darkened so the text keeps AA contrast */
 .aqi-c { color: var(--aqi); }
 html:not(.dark) .aqi-c { color: color-mix(in srgb, var(--aqi) 50%, #17130e); }
+
+/* Tailwind v4 no longer gives buttons a pointer: every clickable thing shows the hand again */
+a[href], button:not(:disabled), [role="button"], [role="tab"], [role="option"], [role="link"], [role="radio"], [role="menuitem"],
+label[for], summary, select, input[type="checkbox"], input[type="radio"], input[type="range"], [onclick], [data-story] a { cursor: pointer; }
+button:disabled, [aria-disabled="true"] { cursor: not-allowed; }

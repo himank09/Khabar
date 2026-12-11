@@ -9,14 +9,36 @@ export function saveLocation(p: LocPlace, src: "gps" | "search") {
   document.cookie = `kh_loc=${encodeURIComponent(JSON.stringify(v))}; path=/; max-age=31536000; samesite=lax`;
 }
 
-/** Asks the browser for a precise position (after a click), then names it with a free reverse-geocoder. */
-export function locateMe(): Promise<LocPlace> {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(Object.assign(new Error("unsupported"), { code: 0 }));
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      const { latitude: lat, longitude: lon } = pos.coords;
-      const r = await fetch(`/api/places?lat=${lat}&lon=${lon}`).then((x) => x.json()).catch(() => ({} as { name?: string; region?: string; cc?: string }));
-      resolve({ name: r.name || "My location", region: r.region, cc: r.cc, lat, lon });
-    }, reject, { enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 });
-  });
+export type LocError = "denied" | "unavailable" | "timeout" | "unsupported";
+
+function position(opts: PositionOptions): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, opts));
+}
+
+/** Asks the browser for a position (after a click): high accuracy first, then a slower network-based fix if that
+ *  times out or is unavailable (common on Windows desktops without GPS). Names it with a free reverse-geocoder. */
+export async function locateMe(): Promise<LocPlace> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) throw Object.assign(new Error("unsupported"), { kind: "unsupported" as LocError });
+  let pos: GeolocationPosition;
+  try {
+    pos = await position({ enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 });
+  } catch (e) {
+    const code = (e as GeolocationPositionError).code;
+    if (code === 1) throw Object.assign(new Error("denied"), { kind: "denied" as LocError });
+    try {
+      pos = await position({ enableHighAccuracy: false, timeout: 20000, maximumAge: 600000 });
+    } catch (e2) {
+      const c2 = (e2 as GeolocationPositionError).code;
+      throw Object.assign(new Error("failed"), { kind: (c2 === 1 ? "denied" : c2 === 3 ? "timeout" : "unavailable") as LocError });
+    }
+  }
+  const { latitude: lat, longitude: lon } = pos.coords;
+  const r = await fetch(`/api/places?lat=${lat}&lon=${lon}`).then((x) => x.json()).catch(() => ({} as { name?: string; region?: string; cc?: string }));
+  return { name: r.name || "My location", region: r.region, cc: r.cc, lat, lon };
+}
+
+/** The message key for a location error. */
+export function locErrorKey(e: unknown): string {
+  const k = (e as { kind?: LocError }).kind;
+  return k === "denied" ? "locDenied" : k === "timeout" ? "locTimeout" : k === "unsupported" ? "locUnsupported" : "locUnavailable";
 }

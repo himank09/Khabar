@@ -2,7 +2,7 @@
 import { startTransition, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "./I18n";
-import { locateMe, saveLocation } from "./location";
+import { locErrorKey, locateMe, saveLocation } from "./location";
 
 /** On Near you: says where the stories are for, and lets the reader switch to their exact location or another city. */
 export function NearPrompt({ place, approximate }: { place: string | null; approximate: boolean }) {
@@ -17,7 +17,7 @@ export function NearPrompt({ place, approximate }: { place: string | null; appro
       saveLocation(p, "gps");
       startTransition(() => router.refresh());
     } catch (e) {
-      setErr((e as { code?: number }).code === 1 ? t("locDenied") : t("locFailed"));
+      setErr(t(locErrorKey(e)));
     } finally { setBusy(false); }
   }
   return (
