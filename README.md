@@ -13,47 +13,34 @@
 ---
 
 ## Contents
-1. [The brief](#1-the-brief)
-2. [What I built, and how it goes beyond the brief](#2-what-i-built-and-how-it-goes-beyond-the-brief)
-3. [A tour of the app](#3-a-tour-of-the-app)
-4. [How it works](#4-how-it-works)
-5. [Problems I hit and how I solved them](#5-problems-i-hit-and-how-i-solved-them)
-6. [How the design evolved](#6-how-the-design-evolved)
-7. [Run it on your own computer](#7-run-it-on-your-own-computer)
-8. [Trade-offs and what's still rough](#8-trade-offs-and-whats-still-rough)
+1. [What Khabar does](#1-what-khabar-does)
+2. [A tour of the app](#2-a-tour-of-the-app)
+3. [How it works](#3-how-it-works)
+4. [Problems I hit and how I solved them](#4-problems-i-hit-and-how-i-solved-them)
+5. [How the design evolved](#5-how-the-design-evolved)
+6. [Run it on your own computer](#6-run-it-on-your-own-computer)
+7. [Trade-offs and what's still rough](#7-trade-offs-and-whats-still-rough)
 
 ---
 
-## 1. The brief
+## 1. What Khabar does
 
-This was a 24-hour take-home. The brief asked for:
-
-- a **live, public news website** that anyone can open without signing in;
-- **automatic ingestion from X and other sources at least every 15 minutes**, without needing the paid X API;
-- **deduplicated, clustered stories** with summaries and links back to every source;
-- an **admin analytics dashboard** with users, clicks, dwell time and whatever else an operator needs;
-- a public repo with real commit history, and a one-page note.
-
-## 2. What I built, and how it goes beyond the brief
-
-| The brief asked for | What Khabar does |
+| Feature | What it does |
 |---|---|
-| Ingest every 15 min | Ingests **every 5 minutes** through a self-restarting GitHub Actions loop, plus a background refresh whenever someone opens a page and the data is over 10 minutes old. Every page shows "Updated X min ago". |
-| X without the paid API | Three free strategies in a row (web GraphQL with a throwaway account's cookies, Nitter mirrors, then X's public embed timeline), plus 30 newsroom and Google News India feeds, Hacker News and Bluesky. |
-| Dedupe and cluster | Gemini embeddings plus headline matching merge every outlet and X post about one event into **one card**, with the outlets and posts in a timeline. |
-| Summaries with links | *What we know / Still unclear / Why it matters*, an "Explain like I'm 12" version, a catchy headline **and** a neutral one, with every source one tap away. |
-| (not asked) | **A trust engine**: every story is rated Verified, Likely true, Developing, Unverified, Disputed, Likely false or False, with a 0–100 score and a plain-words "Why this rating" panel. |
-| (not asked) | **50 languages**, including all 22 scheduled Indian languages. The news itself is translated, not just the buttons. |
-| (not asked) | **Accessibility**: WCAG 2.1 AA, a talkback-style **voice mode** for blind readers, read-aloud, text size, contrast, an easy-read font and reduced motion. |
-| (not asked) | **Today**: the day in one line, what's special today (with pictures), weather for any city on earth, air quality, markets and live scores. |
-| (not asked) | **Ask the news**: questions answered from the stored stories, with citations. |
-| (not asked) | **Pictures for every story**: the article's photo, else the Wikipedia picture of the person or place, else a clearly labelled AI illustration. |
-| (not asked) | **Exact location** (GPS or any searched city) for weather, Near you and local news. |
-| Admin analytics | Visitors, live users, sessions, clicks to sources, read time per story, scroll depth, searches, Ask questions, plus **ingestion health** per run and per source. |
+| **Always fresh** | Pulls new reports **every 5 minutes**, and refreshes in the background whenever someone opens a page and the data is over 10 minutes old. Every page shows "Updated X min ago". |
+| **X and 30+ other sources, free** | Newsroom and official X accounts without the paid API, plus newsroom RSS, Google News India, Hacker News and Bluesky. |
+| **One card per event** | Gemini embeddings and headline matching merge every outlet and X post about the same event into one story, with a timeline of who reported what and when. |
+| **Clear summaries** | *What we know / Still unclear / Why it matters*, an "Explain like I'm 12" version, and a catchy headline next to a neutral one. Every source is one tap away. |
+| **Trust engine** | Each story is rated Verified, Likely true, Developing, Unverified, Disputed, Likely false or False. It gets a 0–100 score and a plain-words "Why this rating" panel. |
+| **50 languages** | All 22 scheduled Indian languages plus 27 world languages. The news itself is translated, not just the buttons. |
+| **Accessible to everyone** | WCAG 2.1 AA, a talkback-style **voice mode** that speaks and takes commands in your language, read-aloud, text size, contrast, an easy-read font and reduced motion. |
+| **Today** | The day in one line, what's special today with pictures, weather for any city on earth, air quality, markets and live scores. |
+| **Ask the news** | Questions answered from the stored stories, with citations. |
+| **A picture for every story** | The article's photo; otherwise the Wikipedia picture of the person or place; otherwise a clearly labelled AI illustration. |
+| **Your location** | Exact GPS location or any city you search, used for weather, Near you and local news. |
+| **Operator dashboard** | Visitors, live users, sessions, clicks to sources, read time per story, scroll depth, searches and Ask questions, plus ingestion health for every run and source. |
 
----
-
-## 3. A tour of the app
+## 2. A tour of the app
 
 ### One card per event, with a trust rating you can see
 When ANI posts something on X, The Hindu writes it up and Reuters follows, you see **one card with three sources**, not three cards. Every card carries a ring gauge with its trust score and a thin edge line in its trust colour.
@@ -153,7 +140,7 @@ The analytics are first-party, with no third-party trackers. The browser keeps a
 
 ---
 
-## 4. How it works
+## 3. How it works
 
 ```mermaid
 flowchart LR
@@ -203,7 +190,7 @@ score = (importance + 1.6·ln(1+outlets) + 0.5·ln(1+X+community) + 0.4·min(cre
 
 ---
 
-## 5. Problems I hit and how I solved them
+## 4. Problems I hit and how I solved them
 
 | Problem | What I did |
 |---|---|
@@ -220,7 +207,7 @@ score = (importance + 1.6·ln(1+outlets) + 0.5·ln(1+X+community) + 0.4·min(cre
 
 ---
 
-## 6. How the design evolved
+## 5. How the design evolved
 
 I treated the visual design like a product decision and changed it each time it didn't feel right:
 - **Colour.** My first version gave every section its own colour, and it looked busy, almost childish. I moved to one palette, *Newsprint*: warm paper, ink-black text and one deep red. Green, amber and red appear only where they carry meaning (trust, markets, air quality). Light, Dark and System themes are applied before the first paint.
@@ -231,7 +218,7 @@ I treated the visual design like a product decision and changed it each time it 
 
 ---
 
-## 7. Run it on your own computer
+## 6. Run it on your own computer
 
 ### Option A: Docker (one command, everything included)
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/).
@@ -262,7 +249,7 @@ Every key is free: Gemini from [AI Studio](https://aistudio.google.com), and opt
 
 ---
 
-## 8. Trade-offs and what's still rough
+## 7. Trade-offs and what's still rough
 
 **Trade-offs I made on purpose**
 - **Cosine similarity in JavaScript instead of pgvector.** It's portable to any Postgres, and fast enough for 1–2k active stories.
@@ -276,8 +263,14 @@ Every key is free: Gemini from [AI Studio](https://aistudio.google.com), and opt
 - **The free AI image service is slow** (about one picture every 45 seconds), so a fresh story can show its designed cover for a few minutes.
 - **Translations are machine-made.** They're labelled "Translated by AI", with the original one tap away. Read-aloud voices depend on the device.
 
-**Next:** alerts when a story becomes Verified, a side-by-side framing comparison across outlets, and offline reading.
+**Roadmap**
+- Alerts when a story you follow becomes Verified.
+- A side-by-side comparison of how different outlets frame the same story.
+- Offline reading and an installable app.
+- More regional sources in every Indian language.
+
+Issues and ideas are welcome.
 
 ---
 
-<sub>MIT licensed · Built by Himank</sub>
+<sub>Khabar began as a 24-hour build challenge (a live news site with X ingestion, deduplication and an analytics dashboard), and I'm continuing to grow it from there. MIT licensed · Built by Himank</sub>
