@@ -195,6 +195,14 @@ export function WeatherCard({ initial }: { initial: Weather | null }) {
 
   function onKey(e: React.KeyboardEvent) {
     if (e.key === "Escape") { setOpen(false); setSearching(false); return; }
+    if (e.key === "Enter" && (!open || !results.length) && q.trim().length >= 2) {
+      // Enter before the suggestions arrive: search now and take the best match.
+      e.preventDefault();
+      fetch(`/api/places?q=${encodeURIComponent(q.trim())}&lang=${lang.code}`).then((x) => x.json()).then((r) => {
+        if (r.results?.[0]) load(r.results[0]); else { setMsg(t("noPlaces")); setLocErr(t("noPlaces")); }
+      }).catch(() => {});
+      return;
+    }
     if (!open || !results.length) return;
     if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => (a + 1) % results.length); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (a <= 0 ? results.length - 1 : a - 1)); }
