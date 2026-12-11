@@ -2,7 +2,7 @@
 
 Most "verified" badges just count sources. Five sister sites repeating one wire report look like five confirmations, but they are really one voice. I built Khabar's trust engine around a different idea, borrowed from X's **Community Notes**. Community Notes only shows a note when people who *usually disagree* both rate it helpful. Khabar does the same with sources: a story earns trust when sources that are **independent and different from each other** agree on it.
 
-The engine lives in `src/lib/trust/`. It is deterministic, cheap, and re-runs on every ingest (every 10 minutes) for every active story. Every rating comes with a **"Why this rating"** breakdown on the story page.
+The engine lives in `src/lib/trust/`. It is deterministic, cheap, and re-runs on every ingest (every 5 minutes) for every active story. Every rating comes with a **"Why this rating"** breakdown on the story page.
 
 ## The labels
 
