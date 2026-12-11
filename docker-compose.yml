@@ -1,0 +1,49 @@
+# One command: docker compose up --build
+# Runs Postgres, the Khabar site on http://localhost:3000, and a small
+# scheduler that pulls fresh news every 5 minutes. Everything is free.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: khabar
+      POSTGRES_PASSWORD: khabar
+      POSTGRES_DB: khabar
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U khabar"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://khabar:khabar@db:5432/khabar?sslmode=disable
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-khabar-admin}
+      CRON_SECRET: ${CRON_SECRET:-local-cron-secret}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  scheduler:
+    image: curlimages/curl:8.11.1
+    depends_on:
+      - app
+    environment:
+      CRON_SECRET: ${CRON_SECRET:-local-cron-secret}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        sleep 20
+        while true; do
+          curl -s -m 280 -H "Authorization: Bearer $$CRON_SECRET" http://app:3000/api/cron/ingest > /dev/null && echo "ingest ok" || echo "ingest failed"
+          sleep 300
+        done
+
+volumes:
+  pgdata:

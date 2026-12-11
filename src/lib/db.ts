@@ -8,7 +8,7 @@ declare global {
 function makeClient() {
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
-  const isLocal = /localhost|127\.0\.0\.1/.test(url);
+  const isLocal = /localhost|127\.0\.0\.1/.test(url) || /sslmode=disable/.test(url);
   return postgres(url, {
     max: 5,
     idle_timeout: 20,
