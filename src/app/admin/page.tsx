@@ -13,6 +13,7 @@ async function logout() {
   redirect("/admin/login");
 }
 
+const e2s = (e: Error) => (e.message || "connection failed").slice(0, 160);
 const fmtDur = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`);
 
 function Kpi({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
@@ -69,7 +70,19 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   if (!(await isAdmin())) redirect("/admin/login");
   const sp = await searchParams;
   const range: Range = sp.range === "7d" || sp.range === "30d" ? sp.range : "24h";
-  const d = await dashboard(range);
+  const d = await dashboard(range).catch((e: Error) => e);
+  if (d instanceof Error) {
+    return (
+      <main className="mx-auto grid min-h-[60vh] max-w-xl place-items-center px-4 text-center">
+        <div>
+          <h1 className="font-serif text-3xl font-semibold">Analytics database offline</h1>
+          <p className="mt-3 text-muted">The analytics store (Postgres) is not reachable right now, so the dashboard cannot load. The public site keeps working: it switches to a live feed built straight from publisher RSS until the database is back.</p>
+          <p className="mt-2 font-mono text-xs text-muted">{e2s(d)}</p>
+          <Link href="/" className="mt-4 inline-block rounded-full bg-fg px-4 py-2 text-sm text-bg">Open the site</Link>
+        </div>
+      </main>
+    );
+  }
   const k = d.kpi;
   const lastRun = d.runs[0];
   const lastOk = d.runs.find((r) => r.ok);
