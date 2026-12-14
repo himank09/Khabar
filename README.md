@@ -27,7 +27,7 @@
 
 | Feature | What it does |
 |---|---|
-| **Always fresh** | Pulls new reports **every 5 minutes**, and refreshes in the background whenever someone opens a page and the data is over 10 minutes old. Every page shows "Updated X min ago". |
+| **Always fresh** | Pulls new reports **every 15 minutes**, and refreshes in the background whenever someone opens a page and the data is over 20 minutes old. Every page shows "Updated X min ago". |
 | **X and 30+ other sources, free** | Newsroom and official X accounts without the paid API, plus newsroom RSS, Google News India, Hacker News and Bluesky. |
 | **One card per event** | Gemini embeddings and headline matching merge every outlet and X post about the same event into one story, with a timeline of who reported what and when. |
 | **Clear summaries** | *What we know / Still unclear / Why it matters*, an "Explain like I'm 12" version, and a catchy headline next to a neutral one. Every source is one tap away. |
@@ -150,7 +150,7 @@ flowchart LR
     X[X: 14 newsroom and official accounts]
     COM[Hacker News · Bluesky]
   end
-  LOOP[GitHub Actions loop<br/>every 5 min] --> ING
+  LOOP[GitHub Actions loop<br/>every 15 min] --> ING
   VISIT[Page visit, data older<br/>than 10 min] -. after() .-> ING
   Sources --> ING[/api/cron/ingest/]
   ING --> EMB[Gemini embeddings]
@@ -195,7 +195,8 @@ score = (importance + 1.6·ln(1+outlets) + 0.5·ln(1+X+community) + 0.4·min(cre
 | Problem | What I did |
 |---|---|
 | **X's API is paid** | Three free strategies tried in order per account, with dead mirrors backed off for 30 minutes. The strategy that worked is recorded per run and shown in the admin dashboard. |
-| **GitHub cron stalled for hours** (I measured gaps of up to 7 hours overnight) | One long-running Actions job ingests every 5 minutes and re-dispatches itself before it times out, with a `*/15` cron as a safety net. Measured gaps since then: exactly 5 minutes. |
+| **GitHub cron stalled for hours** (I measured gaps of up to 7 hours overnight) | One long-running Actions job ingests on a fixed beat and re-dispatches itself before it times out, with a `*/15` cron as a safety net. Measured gaps since then: exactly on schedule. |
+| **Free database transfer ran low** (Neon's free tier allows 5 GB a month; the 5-minute loop used 80% in three days) | Each run now downloads only the clusters that share a word with the new headlines, stores vectors at 4 decimals, rescores trust for touched stories only (full pass hourly), and runs every 15 minutes. |
 | **Gemini free-tier rate limits** | Batched calls (6 summaries or 20 translations per call), summarising only when a story gains reports, runtime model discovery with fallback on 429 and 5xx errors, Groq as a backup, and extractive text when both are busy. |
 | **"Verified" badges that just count copies** | Corroboration is counted per *ownership group*, so sister outlets count once, with diversity, claim consistency and fact-checks on top. |
 | **Many stories had no picture** (Google News links carry none) | The article's own photo first, then the Wikipedia image of the story's main person or place, then a labelled AI illustration. Illustrations are never passed off as photos. |
@@ -243,7 +244,7 @@ curl -H "Authorization: Bearer YOUR_CRON_SECRET" http://localhost:3000/api/cron/
 ### Deploy your own copy for free
 1. Import the repo into Vercel.
 2. Add a Neon database and set the variables from `.env.example`.
-3. Add `CRON_SECRET` and `KHABAR_URL` as GitHub Actions secrets so the 5-minute loop can run.
+3. Add `CRON_SECRET` and `KHABAR_URL` as GitHub Actions secrets so the 15-minute loop can run.
 
 Every key is free: Gemini from [AI Studio](https://aistudio.google.com), and optionally Groq and a Google Cloud key for Fact Check Tools.
 

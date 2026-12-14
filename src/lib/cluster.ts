@@ -41,12 +41,24 @@ export function mergeSig(sig: string[], add: string[]): string[] {
   return s.slice(-80);
 }
 
-export async function loadActiveClusters(): Promise<ActiveCluster[]> {
+/**
+ * Active clusters that could match this batch. Only clusters sharing at least one headline word with a new item
+ * (or named by an exact headline match) are pulled from the database, so each run downloads a few dozen centroids
+ * instead of every active one. This keeps database transfer small on the free tier.
+ */
+export async function loadActiveClusters(words: string[], ids: number[] = []): Promise<ActiveCluster[]> {
+  if (!words.length && !ids.length) return [];
   const rows = await sql<{ id: string; centroid: number[] | null; item_count: number; token_sig: string }[]>`
     select id, centroid, item_count, token_sig from clusters
     where last_updated > now() - interval '48 hours'
-    order by last_updated desc limit 1500`;
+      and (string_to_array(token_sig, ' ') && ${words}::text[] or id = any(${ids}))
+    order by last_updated desc limit 400`;
   return rows.map((r) => ({ id: Number(r.id), centroid: r.centroid, n: r.item_count, sig: r.token_sig ? r.token_sig.split(" ") : [] }));
+}
+
+/** Centroids rounded to 4 decimals: same clustering, about half the bytes on every read. */
+export function compact(v: number[] | null): number[] | null {
+  return v ? v.map((x) => Math.round(x * 1e4) / 1e4) : null;
 }
 
 export async function refreshClusterStats(ids: number[]) {

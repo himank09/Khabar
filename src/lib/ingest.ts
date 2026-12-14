@@ -6,7 +6,7 @@ import { fetchRss } from "./fetchers/rss";
 import { fetchBluesky, fetchHN, fetchReddit } from "./fetchers/community";
 import { fetchX } from "./fetchers/x";
 import { embed, llmStats } from "./llm";
-import { addToCentroid, loadActiveClusters, mergeSig, refreshClusterStats, similarity, type ActiveCluster } from "./cluster";
+import { addToCentroid, compact, loadActiveClusters, mergeSig, refreshClusterStats, similarity, type ActiveCluster } from "./cluster";
 import { summarizePending } from "./summarize";
 import { refreshTrust } from "./trust/run";
 import { titleKey, tokens, truncate } from "./text";
@@ -62,21 +62,22 @@ export async function runIngest(trigger = "cron") {
     // 3) Embed new items (batched, free tier)
     const embs = await embed(newItems.map((i) => `${i.title}. ${truncate(i.snippet, 300)}`));
 
-    // 4) Cluster: exact headline key first, then semantic/lexical similarity against active clusters
-    const active = await loadActiveClusters();
-    const byId = new Map(active.map((c) => [c.id, c]));
+    // 4) Cluster: exact headline key first, then semantic/lexical similarity against the active clusters this batch could join
     const keys = newItems.map((i) => titleKey(i.title));
     const keyRows = keys.length
       ? await sql<{ title_key: string; cluster_id: string }[]>`select distinct on (title_key) title_key, cluster_id from items where title_key = any(${keys}) and cluster_id is not null and published_at > now() - interval '48 hours'`
       : [];
     const keyMap = new Map(keyRows.map((r) => [r.title_key, Number(r.cluster_id)]));
+    const itemToks = newItems.map((it) => tokens(`${it.title} ${it.sourceKind === "x" ? it.snippet : ""}`));
+    const active = newItems.length ? await loadActiveClusters([...new Set(itemToks.flat())], [...new Set(keyMap.values())]) : [];
+    const byId = new Map(active.map((c) => [c.id, c]));
     const touched = new Set<number>();
     let created = 0, joined = 0;
 
     for (let idx = 0; idx < newItems.length; idx++) {
       const it = newItems[idx];
       const emb = embs[idx];
-      const toks = tokens(`${it.title} ${it.sourceKind === "x" ? it.snippet : ""}`);
+      const toks = itemToks[idx];
       let target: ActiveCluster | undefined;
       const k = keys[idx];
       if (k.split(" ").length >= 4 && keyMap.has(k)) target = byId.get(keyMap.get(k)!);
@@ -102,12 +103,12 @@ export async function runIngest(trigger = "cron") {
       touched.add(target.id);
       await sql`insert into items (url, title, snippet, source_name, source_domain, source_kind, author, image, published_at, engagement, title_key, embedding, cluster_id)
         values (${it.url}, ${it.title}, ${it.snippet}, ${it.sourceName}, ${it.sourceDomain}, ${it.sourceKind}, ${it.author ?? null}, ${it.image ?? null},
-          ${it.publishedAt}, ${it.engagement ?? 0}, ${k}, ${emb ?? null}, ${target.id})
+          ${it.publishedAt}, ${it.engagement ?? 0}, ${k}, ${compact(emb)}, ${target.id})
         on conflict (url) do nothing`;
     }
     for (const id of touched) {
       const c = byId.get(id)!;
-      await sql`update clusters set centroid = ${c.centroid ?? null}, token_sig = ${c.sig.join(" ")} where id = ${id}`;
+      await sql`update clusters set centroid = ${compact(c.centroid)}, token_sig = ${c.sig.join(" ")} where id = ${id}`;
     }
     await refreshClusterStats([...touched]);
     // 4b) Photos for top stories whose feeds carried none
@@ -121,7 +122,11 @@ export async function runIngest(trigger = "cron") {
     if (Date.now() < budgetEnd + 4000) await refreshTodayLine().catch((e) => errors.push(`todayline: ${(e as Error).message.slice(0, 120)}`));
 
     // 5c) Trust engine: rescore every active story, fact-check the most important ones
-    const trust = await refreshTrust({ deadline: Math.max(Date.now() + 3000, budgetEnd + 6000) }).catch((e) => { errors.push(`trust: ${(e as Error).message.slice(0, 120)}`); return { scored: 0, factchecked: 0, factcheckError: null as string | null }; });
+    // Full rescore at most hourly; in between only the stories this run touched (keeps database transfer low).
+    const [fullAt] = await sql<{ updated_at: Date }[]>`select updated_at from kv_cache where key = 'trust_full'`;
+    const fullDue = !fullAt || Date.now() - new Date(fullAt.updated_at).getTime() > 60 * 60e3;
+    if (fullDue) await sql`insert into kv_cache (key, value, updated_at) values ('trust_full', '{}'::jsonb, now()) on conflict (key) do update set updated_at = now()`;
+    const trust = (!fullDue && !touched.size) ? { scored: 0, factchecked: 0, factcheckError: null as string | null } : await refreshTrust({ ids: fullDue ? undefined : [...touched], deadline: Math.max(Date.now() + 3000, budgetEnd + 6000) }).catch((e) => { errors.push(`trust: ${(e as Error).message.slice(0, 120)}`); return { scored: 0, factchecked: 0, factcheckError: null as string | null }; });
     if (trust.factcheckError) errors.push(`factcheck: ${trust.factcheckError}`);
 
     // 6) Housekeeping

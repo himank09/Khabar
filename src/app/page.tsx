@@ -51,7 +51,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   const isFront = tab === "Top" && !q;
 
   // Lazy freshness guarantee: if the scheduled job is late, a visit kicks off ingestion in the background.
-  try { if (await isStale(10)) after(() => runIngest("lazy").catch(() => {})); } catch {}
+  try { if (await isStale(20)) after(() => runIngest("lazy").catch(() => {})); } catch {}
 
   // A place the reader saved (GPS or search) wins over the network guess, which is often the ISP's city.
   const saved = await savedPlace();

@@ -4,7 +4,7 @@ import { runIngest } from "@/lib/ingest";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Called every 10 minutes by GitHub Actions (and cron-job.org as a backup).
+// Called every 15 minutes by GitHub Actions (and cron-job.org as a backup).
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   const u = new URL(req.url);

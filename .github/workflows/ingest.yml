@@ -1,7 +1,7 @@
 name: Ingest news
 
 # GitHub's cron is unreliable for busy schedules (runs get delayed by an hour or dropped), so one run keeps going:
-# it triggers ingestion every 5 minutes for about 5h45m, then starts the next run of itself before it ends.
+# it triggers ingestion every 15 minutes (the brief's limit) for about 5h45m, then starts the next run of itself before it ends.
 # The schedule below is only a safety net that restarts the loop if the chain ever breaks; the concurrency group
 # means only one loop runs at a time. The site also refreshes itself when a visitor arrives and data is stale.
 on:
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
-      - name: Ingest every 5 minutes
+      - name: Ingest every 15 minutes
         env:
           URL: ${{ secrets.KHABAR_URL }}
           SECRET: ${{ secrets.CRON_SECRET }}
@@ -35,14 +35,14 @@ jobs:
             echo "::group::run $n at $(date -u +%H:%M)"
             curl -sS --max-time 240 -H "Authorization: Bearer $SECRET" "$URL/api/cron/ingest?trigger=github" | head -c 600 || true
             echo
-            # translate the top stories into Hindi ahead of time, every third run
-            if [ $((n % 3)) -eq 1 ]; then
+            # translate the top stories into Hindi ahead of time, every other run
+            if [ $((n % 2)) -eq 1 ]; then
               curl -sS --max-time 70 -H "Authorization: Bearer $SECRET" "$URL/api/translate/warm?lang=hi" | head -c 200 || true
               echo
             fi
             echo "::endgroup::"
             took=$((SECONDS - start))
-            wait=$((300 - took)); [ $wait -lt 30 ] && wait=30
+            wait=$((900 - took)); [ $wait -lt 30 ] && wait=30
             sleep $wait
           done
       - name: Start the next loop
