@@ -5,6 +5,7 @@ import { getRelated, getStory } from "@/lib/queries";
 import { CoverageBar, Favicon, TRUST_HEX, TrustBadge, VerifyMeter } from "@/components/Badges";
 import { TrustPanel } from "@/components/TrustPanel";
 import { sql } from "@/lib/db";
+import { guard } from "@/lib/fallback";
 import { OutLink, Tracker } from "@/components/Tracker";
 import { StoryBody } from "@/components/StoryBody";
 import { StoryCard } from "@/components/StoryCard";
@@ -46,7 +47,8 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   if (!data) notFound();
   const { cluster: c, items } = data;
   const related = await getRelated(id, c.tags, c.category);
-  const [trustExtra] = await sql<{ trust_llm: import("@/lib/trust/engine").LlmTrust | null; factcheck: import("@/lib/trust/engine").FactCheckHit[] | null }[]>`select trust_llm, factcheck from clusters where id = ${id}`;
+  type TrustExtra = { trust_llm: import("@/lib/trust/engine").LlmTrust | null; factcheck: import("@/lib/trust/engine").FactCheckHit[] | null };
+  const [trustExtra] = id >= 9_000_000_000 ? [] : await guard<TrustExtra[]>(async () => [...(await sql<TrustExtra[]>`select trust_llm, factcheck from clusters where id = ${id}`)], () => []);
   const outlets = items.filter((i) => i.source_kind === "rss" || i.source_kind === "gnews");
   const xPosts = items.filter((i) => i.source_kind === "x");
   const community = items.filter((i) => ["reddit", "hn", "bluesky"].includes(i.source_kind));

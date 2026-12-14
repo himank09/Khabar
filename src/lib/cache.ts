@@ -1,12 +1,30 @@
 import { ensureSchema, sql } from "./db";
+import { dbDown } from "./fallback";
 
 /**
  * Tiny Postgres-backed cache (kv_cache table). Serves a fresh value if it is younger than ttlMs,
  * otherwise recomputes. If recomputing fails, the last good value is served instead (stale-if-error).
  */
+const mem = new Map<string, { at: number; value: unknown }>();
+
 export async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T | null>): Promise<T | null> {
-  await ensureSchema();
-  const [hit] = await sql<{ value: T; updated_at: Date }[]>`select value, updated_at from kv_cache where key = ${key}`;
+  let hit: { value: T; updated_at: Date } | undefined;
+  try {
+    if (dbDown()) throw new Error("db down");
+    await ensureSchema();
+    [hit] = await sql<{ value: T; updated_at: Date }[]>`select value, updated_at from kv_cache where key = ${key}`;
+  } catch {
+    // No database: keep a per-instance memory cache so pages still render.
+    const m = mem.get(key);
+    if (m && Date.now() - m.at < ttlMs) return m.value as T;
+    try {
+      const value = await fn();
+      if (value !== null && value !== undefined) mem.set(key, { at: Date.now(), value });
+      return value ?? (m?.value as T) ?? null;
+    } catch {
+      return (m?.value as T) ?? null;
+    }
+  }
   if (hit && Date.now() - new Date(hit.updated_at).getTime() < ttlMs) return hit.value;
   try {
     const value = await fn();

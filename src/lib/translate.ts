@@ -118,9 +118,13 @@ export async function translateTexts(texts: string[], code: string, cacheKey: st
   const { cached } = await import("./cache");
   if (opts.wait === false) {
     // Serve a cached translation if there is one; otherwise show the originals now and translate in the background.
-    await ensureSchema();
-    const [hit] = await sql<{ value: string[] }[]>`select value from kv_cache where key = ${`tr:${lang.code}:${cacheKey}`}`;
-    if (hit?.value?.length === texts.length) return hit.value;
+    try {
+      await ensureSchema();
+      const [hit] = await sql<{ value: string[] }[]>`select value from kv_cache where key = ${`tr:${lang.code}:${cacheKey}`}`;
+      if (hit?.value?.length === texts.length) return hit.value;
+    } catch {
+      return texts;
+    }
     const { after } = await import("next/server");
     after(() => translateTexts(texts, code, cacheKey, ttlMs).then(() => undefined).catch(() => undefined));
     return texts;

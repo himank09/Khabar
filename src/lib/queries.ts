@@ -1,5 +1,6 @@
 import { ensureSchema, sql } from "./db";
 import type { StorySummary } from "./types";
+import { fallbackFeed, fallbackStory, guard } from "./fallback";
 
 export interface StoryCard {
   id: number;
@@ -34,7 +35,15 @@ export interface StoryItem {
 const RANK = sql`(c.importance + 1.6 * ln(1 + c.source_count) + 0.5 * ln(1 + c.x_count + c.social_count) + 0.4 * least(c.credibility, 4))
   / power(extract(epoch from (now() - c.last_updated)) / 3600 * 0.6 + extract(epoch from (now() - c.first_seen)) / 3600 * 0.4 + 2, 1.3)`;
 
-export async function getFeed(opts: { category?: string; q?: string; limit?: number; ids?: number[]; location?: string } = {}): Promise<StoryCard[]> {
+type FeedOpts = { category?: string; q?: string; limit?: number; ids?: number[]; location?: string };
+
+/** Feed from Postgres; if the database is unreachable, the same shape built live from RSS (see fallback.ts). */
+export async function getFeed(opts: FeedOpts = {}): Promise<StoryCard[]> {
+  if (opts.ids?.some((id) => id >= 9_000_000_000)) return fallbackFeed(opts);
+  return guard(() => getFeedDb(opts), () => fallbackFeed(opts));
+}
+
+async function getFeedDb(opts: FeedOpts): Promise<StoryCard[]> {
   await ensureSchema();
   const { category, q, limit = 60, ids, location } = opts;
   const cat = category && category !== "Top" ? category : null;
@@ -61,6 +70,11 @@ export async function getFeed(opts: { category?: string; q?: string; limit?: num
 }
 
 export async function getStory(id: number) {
+  if (id >= 9_000_000_000) return fallbackStory(id);
+  return guard(() => getStoryDb(id), () => fallbackStory(id));
+}
+
+async function getStoryDb(id: number) {
   await ensureSchema();
   const [cluster] = await getFeed({ ids: [id], limit: 1 });
   if (!cluster) return null;
@@ -70,15 +84,22 @@ export async function getStory(id: number) {
   return { cluster, items: items.map((i) => ({ ...i, published_at: new Date(i.published_at).toISOString() })) };
 }
 
-export async function getRelated(id: number, tags: string[], category: string) {
+export async function getRelated(id: number, tags: string[], category: string): Promise<StoryCard[]> {
+  if (id >= 9_000_000_000) return getFeed({ category, limit: 5 }).then((r) => r.filter((x) => x.id !== id).slice(0, 4));
+  return guard(() => getRelatedDb(id, tags, category), () => []);
+}
+
+async function getRelatedDb(id: number, tags: string[], category: string) {
   if (!tags.length) return getFeed({ category, limit: 5 }).then((r) => r.filter((x) => x.id !== id).slice(0, 4));
   const rows = await sql<{ id: number }[]>`select id::int from clusters where id <> ${id} and tags && ${tags} and last_updated > now() - interval '72 hours' order by last_updated desc limit 4`;
   if (!rows.length) return getFeed({ category, limit: 5 }).then((r) => r.filter((x) => x.id !== id).slice(0, 4));
   return getFeed({ ids: rows.map((r) => r.id), limit: 4 });
 }
 
-export async function lastIngest() {
-  await ensureSchema();
-  const [r] = await sql<{ finished_at: Date | null; stats: Record<string, unknown> }[]>`select finished_at, stats from ingest_runs where ok order by id desc limit 1`;
-  return r ?? null;
+export async function lastIngest(): Promise<{ finished_at: Date | null; stats: Record<string, unknown> } | null> {
+  return guard(async () => {
+    await ensureSchema();
+    const [r] = await sql<{ finished_at: Date | null; stats: Record<string, unknown> }[]>`select finished_at, stats from ingest_runs where ok order by id desc limit 1`;
+    return r ?? null;
+  }, () => null);
 }

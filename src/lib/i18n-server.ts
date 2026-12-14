@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { after } from "next/server";
 import { cached } from "./cache";
 import { sql } from "./db";
+import { dbDown } from "./fallback";
 import { generate, hasLLM, parseJsonLoose } from "./llm";
 import { EN, HI, langOf, makeT, type Dict } from "./i18n";
 
@@ -26,6 +27,8 @@ export async function getDict(code: string): Promise<Dict> {
   // After a failed translation, serve English for a few minutes instead of making every page wait on the LLM.
   if (Date.now() - (failedAt.get(lang.code) ?? 0) < 5 * 60e3) return EN;
   const key = `ui:${DICT_VERSION}:${lang.code}`;
+  if (dbDown()) return EN;
+  try {
   const [hit] = await sql<{ value: Dict }[]>`select value from kv_cache where key = ${key}`;
   if (hit) return hit.value;
   // New strings were added since this language was last translated: serve the previous translation (new keys fall
@@ -34,6 +37,9 @@ export async function getDict(code: string): Promise<Dict> {
   // First visit in a brand-new language: English UI now (stories are still translated), native UI from the next page.
   if (!inflight.has(key)) { inflight.add(key); after(() => translateDict(lang, key).then(() => undefined).catch(() => undefined).finally(() => inflight.delete(key))); }
   return old ? { ...EN, ...old.value } : EN;
+  } catch {
+    return EN;
+  }
 }
 
 async function translateDict(lang: ReturnType<typeof langOf>, key: string): Promise<Dict> {

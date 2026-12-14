@@ -23,14 +23,17 @@ import { localHeadlines } from "@/lib/local";
 import { TABS } from "@/lib/tabs";
 import { RAIL_ORDER } from "@/lib/theme";
 import { sql } from "@/lib/db";
+import { dbDown, guard } from "@/lib/fallback";
 import { timeAgo } from "@/lib/text";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 async function mostRead(): Promise<S[]> {
-  const rows = await sql<{ cluster_id: string }[]>`select cluster_id from events where type in ('story_view','source_click') and cluster_id is not null and ts > now() - interval '24 hours' group by cluster_id order by count(distinct visitor_id) desc limit 5`;
-  return rows.length ? getFeed({ ids: rows.map((r) => Number(r.cluster_id)), limit: 5 }) : [];
+  return guard(async () => {
+    const rows = await sql<{ cluster_id: string }[]>`select cluster_id from events where type in ('story_view','source_click') and cluster_id is not null and ts > now() - interval '24 hours' group by cluster_id order by count(distinct visitor_id) desc limit 5`;
+    return rows.length ? getFeed({ ids: rows.map((r) => Number(r.cluster_id)), limit: 5 }) : [];
+  }, () => []);
 }
 
 function SideBox({ title, children, dot }: { title: string; children: React.ReactNode; dot?: string }) {
@@ -51,7 +54,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   const isFront = tab === "Top" && !q;
 
   // Lazy freshness guarantee: if the scheduled job is late, a visit kicks off ingestion in the background.
-  try { if (await isStale(20)) after(() => runIngest("lazy").catch(() => {})); } catch {}
+  try { if (!dbDown() && await isStale(20)) after(() => runIngest("lazy").catch(() => {})); } catch {}
 
   // A place the reader saved (GPS or search) wins over the network guess, which is often the ISP's city.
   const saved = await savedPlace();
@@ -64,7 +67,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   else if (tab === "Near you") {
     const place = geo.city || state;
     if (place) {
-      const [a, b, l] = await Promise.all([getFeed({ location: place, limit: 20 }), state && state !== place ? getFeed({ location: state, limit: 20 }) : Promise.resolve([]), localHeadlines(place)]);
+      const [a, b, l] = await Promise.all([getFeed({ location: place, limit: 20 }), state && state !== place ? getFeed({ location: state, limit: 20 }) : Promise.resolve([]), localHeadlines(place).catch(() => [])]);
       const ids = new Set<number>();
       stories = [...a, ...b].filter((s) => (ids.has(s.id) ? false : (ids.add(s.id), true)));
       local = l;
@@ -75,7 +78,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   const [run, popular, developing, pool] = await Promise.all([
     lastIngest(),
     mostRead(),
-    sql<{ id: number }[]>`select id::int from clusters where last_updated > now() - interval '6 hours' and source_count <= 1 and (x_count + source_count) >= 1 order by last_updated desc limit 6`.then((r) => (r.length ? getFeed({ ids: r.map((x) => x.id), limit: 6 }) : [])),
+    guard(() => sql<{ id: number }[]>`select id::int from clusters where last_updated > now() - interval '6 hours' and source_count <= 1 and (x_count + source_count) >= 1 order by last_updated desc limit 6`.then((r) => (r.length ? getFeed({ ids: r.map((x) => x.id), limit: 6 }) : [])), () => [] as S[]),
     isFront ? getFeed({ limit: 220 }) : Promise.resolve([] as S[]),
   ]);
 
