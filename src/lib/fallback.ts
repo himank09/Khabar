@@ -61,7 +61,7 @@ function build(raw: RawItem[]): FbStory[] {
   const groups: { toks: string[]; items: RawItem[] }[] = [];
   for (const r of fresh) {
     const t = tokens(r.title);
-    const g = groups.find((x) => jaccard(x.toks, t) >= 0.42);
+    const g = groups.find((x) => jaccard(x.toks, t) >= 0.38);
     if (g) { if (!g.items.some((i) => i.url === r.url)) g.items.push(r); }
     else groups.push({ toks: t, items: [r] });
   }
@@ -72,7 +72,8 @@ function build(raw: RawItem[]): FbStory[] {
     const last = Math.max(...g.items.map((i) => i.publishedAt.getTime()));
     const cred = names.reduce((s, i) => s + credibilityFor(i.sourceDomain || i.sourceName), 0);
     const ageH = (now - last) / 3600e3;
-    const score = (4 + 1.6 * Math.log(1 + names.length) + 0.4 * Math.min(cred, 4)) / Math.pow(ageH + 2, 1.3);
+    const editorial = Math.max(...g.items.map((i) => i.engagement ?? 0));
+    const score = (4 + 2 * Math.log(1 + names.length) + 0.4 * Math.min(cred, 4) + editorial / 5) / Math.pow(ageH + 3, 0.9);
     const id = hashId(g.items.map((i) => i.url).sort()[0]);
     const card: StoryCard = {
       id,
@@ -109,7 +110,8 @@ function build(raw: RawItem[]): FbStory[] {
 async function load(): Promise<FbStory[]> {
   const srcs = RSS_SOURCES.filter((s) => FEEDS.includes(s.id));
   const res = await Promise.allSettled(srcs.map((s) => fetchRss(s)));
-  const raw = res.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+  // Google News lists are editorially ranked: their top entries are the day's big stories.
+  const raw = res.flatMap((r, k) => (r.status === "fulfilled" ? r.value.map((it, pos) => ({ ...it, engagement: srcs[k].id === "gn-top" ? Math.max(0, 30 - pos) : srcs[k].kind === "gnews" ? Math.max(0, 15 - pos) : 0 })) : []));
   return build(raw);
 }
 
