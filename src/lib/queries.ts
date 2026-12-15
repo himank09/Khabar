@@ -40,7 +40,10 @@ type FeedOpts = { category?: string; q?: string; limit?: number; ids?: number[];
 /** Feed from Postgres; if the database is unreachable, the same shape built live from RSS (see fallback.ts). */
 export async function getFeed(opts: FeedOpts = {}): Promise<StoryCard[]> {
   if (opts.ids?.some((id) => id >= 9_000_000_000)) return fallbackFeed(opts);
-  return guard(() => getFeedDb(opts), () => fallbackFeed(opts));
+  const rows = await guard(() => getFeedDb(opts), () => fallbackFeed(opts));
+  // A fresh, still-empty database (first ingest not finished) should not show an empty front page.
+  if (!rows.length && !opts.ids && !opts.q && !opts.location) return fallbackFeed(opts);
+  return rows;
 }
 
 async function getFeedDb(opts: FeedOpts): Promise<StoryCard[]> {
