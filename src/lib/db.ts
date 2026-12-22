@@ -5,16 +5,66 @@ declare global {
   var __khabarSchemaReady: Promise<void> | undefined;
 }
 
+let warnedInsecureAiven = false;
+
+function resolveConnection(rawUrl: string) {
+  const isLocal = /localhost|127\.0\.0\.1/.test(rawUrl) || /sslmode=disable/i.test(rawUrl);
+  const isAiven = /aivencloud\.com/i.test(rawUrl);
+  const isVercel = Boolean(process.env.VERCEL);
+
+  let url = rawUrl;
+  let ssl: false | "require" | { rejectUnauthorized: boolean; ca?: string } | undefined = isLocal ? false : undefined;
+
+  if (!isLocal) {
+    const caRaw = process.env.DATABASE_CA_CERT?.trim();
+    const noVerify = process.env.DATABASE_SSL_NO_VERIFY === "true";
+    const explicitVerify = /sslmode=(verify-full|verify-ca)\b/i.test(rawUrl);
+
+    if (caRaw) {
+      ssl = { rejectUnauthorized: true, ca: caRaw.replace(/\\n/g, "\n") };
+    } else if (explicitVerify) {
+      // Honor explicit verify-full/verify-ca from DATABASE_URL instead of silently downgrading.
+      ssl = undefined;
+    } else if (noVerify || isAiven) {
+      if (isAiven && !warnedInsecureAiven) {
+        warnedInsecureAiven = true;
+        console.warn("[khabar] DATABASE_CA_CERT is not set for Aiven; TLS is encrypted without CA pinning. Set DATABASE_CA_CERT from the Aiven console for strict verification.");
+      }
+      ssl = { rejectUnauthorized: false };
+    } else {
+      ssl = "require";
+    }
+
+    // Strip sslmode from the URI only when passing an explicit TLS object so driver URL parsing never overrides it.
+    if (typeof ssl === "object") {
+      try {
+        const parsed = new URL(rawUrl);
+        parsed.searchParams.delete("sslmode");
+        url = parsed.toString();
+      } catch {
+        // Keep rawUrl if URL parsing fails
+      }
+    }
+  }
+
+  // Aiven Free caps total connections at 20 (~17 usable) with no pooler, and frozen Vercel Lambdas hold open sockets.
+  // Default to 1 socket per serverless/Aiven instance (postgres.js pipelines queries over a single connection).
+  const envMax = Math.floor(Number(process.env.DATABASE_POOL_MAX));
+  const max = Number.isFinite(envMax) && envMax > 0 ? Math.min(envMax, 20) : isAiven || isVercel ? 1 : 5;
+  return { url, ssl, max };
+}
+
 function makeClient() {
-  const url = process.env.KHABAR_DATABASE_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL;
-  if (!url) throw new Error("DATABASE_URL is not set");
-  const isLocal = /localhost|127\.0\.0\.1/.test(url) || /sslmode=disable/.test(url);
+  const rawUrl = process.env.KHABAR_DATABASE_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (!rawUrl) throw new Error("DATABASE_URL is not set");
+  const { url, ssl, max } = resolveConnection(rawUrl);
   return postgres(url, {
-    max: 5,
-    idle_timeout: 20,
+    max,
+    idle_timeout: 10,
+    max_lifetime: 300,
     connect_timeout: 15,
-    prepare: false, // works with Neon/Supabase poolers
-    ssl: isLocal ? false : "require",
+    prepare: false, // works with Neon/Supabase poolers and Aiven direct Postgres
+    ...(ssl !== undefined ? { ssl } : {}),
     onnotice: () => {},
   });
 }
@@ -121,7 +171,21 @@ create table if not exists kv_cache (
 
 export function ensureSchema() {
   if (!globalThis.__khabarSchemaReady) {
-    globalThis.__khabarSchemaReady = sql.unsafe(SCHEMA).then(() => undefined).catch((e) => {
+    globalThis.__khabarSchemaReady = (async () => {
+      // Fast read-only probe so cold serverless instances do not execute ALTER TABLE (ACCESS EXCLUSIVE lock)
+      // when the schema is already initialized.
+      const [probe] = await sql<{ n: number }[]>`
+        select count(*)::int as n from information_schema.columns
+        where table_schema = current_schema()
+          and (
+            (table_name = 'clusters' and column_name = 'factcheck_at')
+            or (table_name = 'kv_cache' and column_name = 'key')
+            or (table_name = 'translations' and column_name = 'cluster_id')
+            or (table_name = 'events' and column_name = 'visitor_id')
+          )`;
+      if (probe?.n === 4) return;
+      await sql.unsafe(SCHEMA);
+    })().catch((e) => {
       globalThis.__khabarSchemaReady = undefined;
       throw e;
     });

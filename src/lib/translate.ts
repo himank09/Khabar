@@ -1,4 +1,6 @@
 import { ensureSchema, sql } from "./db";
+import { memGet, memSet } from "./cache";
+import { dbDown } from "./fallback";
 import { generate, hasLLM, parseJsonLoose } from "./llm";
 import { langOf } from "./i18n";
 import type { StorySummary } from "./types";
@@ -22,17 +24,40 @@ async function save(id: number, lang: string, count: number, data: StoryTranslat
   await sql`insert into translations (cluster_id, lang, summarized_count, data) values (${id}, ${lang}, ${count}, ${sql.json(data as never)})
     on conflict (cluster_id, lang) do update set summarized_count = excluded.summarized_count,
       data = case when translations.summarized_count = excluded.summarized_count then translations.data || excluded.data else excluded.data end, updated_at = now()`;
+  memSet(`trcard:${lang}:${id}`, data);
 }
 
 /** Translations already in the database (no LLM call): used to server-render a page in the reader's language. */
 export async function cachedCardTranslations(ids: number[], code: string): Promise<Record<number, StoryTranslation>> {
   const lang = langOf(code);
   if (lang.code === "en" || !ids.length) return {};
+  const out: Record<number, StoryTranslation> = {};
+  const missing: number[] = [];
+  for (const id of ids) {
+    const hit = memGet<StoryTranslation | null>(`trcard:${lang.code}:${id}`, 5 * 60e3);
+    if (hit !== undefined) {
+      if (hit) out[id] = hit;
+    } else {
+      missing.push(id);
+    }
+  }
+  if (!missing.length || dbDown()) return out;
   await ensureSchema();
   const rows = await sql<{ cluster_id: number; data: StoryTranslation }[]>`
     select t.cluster_id::int, t.data from translations t join clusters c on c.id = t.cluster_id
-    where t.lang = ${lang.code} and t.cluster_id = any(${ids}) and t.summarized_count = c.summarized_count and t.data ? 'headline'`;
-  return Object.fromEntries(rows.map((r) => [r.cluster_id, r.data]));
+    where t.lang = ${lang.code} and t.cluster_id = any(${missing}) and t.summarized_count = c.summarized_count and t.data ? 'headline'`;
+  const found = new Set<number>();
+  for (const r of rows) {
+    out[r.cluster_id] = r.data;
+    found.add(r.cluster_id);
+    memSet(`trcard:${lang.code}:${r.cluster_id}`, r.data);
+  }
+  // Cache misses briefly (1 min via timestamp offset) so repeated page views don't re-query untranslated cards.
+  const missAt = Date.now() - 4 * 60e3;
+  for (const id of missing) {
+    if (!found.has(id)) memSet(`trcard:${lang.code}:${id}`, null, missAt);
+  }
+  return out;
 }
 
 async function translateBatch(todo: Row[], lang: ReturnType<typeof langOf>, out: Record<number, StoryTranslation>) {
@@ -117,11 +142,18 @@ export async function translateTexts(texts: string[], code: string, cacheKey: st
   if (lang.code === "en" || !texts.length || !hasLLM()) return texts;
   const { cached } = await import("./cache");
   if (opts.wait === false) {
-    // Serve a cached translation if there is one; otherwise show the originals now and translate in the background.
+    // Serve a cached translation from L1 or Postgres if there is one; otherwise show originals and translate in the background.
+    const kvKey = `tr:${lang.code}:${cacheKey}`;
+    const l1 = memGet<string[]>(kvKey, ttlMs);
+    if (l1 && l1.length === texts.length) return l1;
+    if (dbDown()) return texts;
     try {
       await ensureSchema();
-      const [hit] = await sql<{ value: string[] }[]>`select value from kv_cache where key = ${`tr:${lang.code}:${cacheKey}`}`;
-      if (hit?.value?.length === texts.length) return hit.value;
+      const [hit] = await sql<{ value: string[] }[]>`select value from kv_cache where key = ${kvKey}`;
+      if (hit?.value?.length === texts.length) {
+        memSet(kvKey, hit.value);
+        return hit.value;
+      }
     } catch {
       return texts;
     }

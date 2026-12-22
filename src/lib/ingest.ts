@@ -1,6 +1,7 @@
 import { refreshTodayLine } from "./today";
 import { enrichImages, fillMissingImages } from "./ogimage";
 import { ensureSchema, sql } from "./db";
+import { memGet, memSet, revalidateFeedCache } from "./cache";
 import { COMMUNITY_SOURCES, RSS_SOURCES } from "./sources";
 import { fetchRss } from "./fetchers/rss";
 import { fetchBluesky, fetchHN, fetchReddit } from "./fetchers/community";
@@ -101,9 +102,10 @@ export async function runIngest(trigger = "cron") {
       target.sig = mergeSig(target.sig, toks);
       if (k) keyMap.set(k, target.id);
       touched.add(target.id);
+      // items.embedding is never read (clustering & Ask use clusters.centroid); store NULL to save storage and WAL I/O.
       await sql`insert into items (url, title, snippet, source_name, source_domain, source_kind, author, image, published_at, engagement, title_key, embedding, cluster_id)
         values (${it.url}, ${it.title}, ${it.snippet}, ${it.sourceName}, ${it.sourceDomain}, ${it.sourceKind}, ${it.author ?? null}, ${it.image ?? null},
-          ${it.publishedAt}, ${it.engagement ?? 0}, ${k}, ${compact(emb)}, ${target.id})
+          ${it.publishedAt}, ${it.engagement ?? 0}, ${k}, ${null}, ${target.id})
         on conflict (url) do nothing`;
     }
     for (const id of touched) {
@@ -117,6 +119,7 @@ export async function runIngest(trigger = "cron") {
     // 5) Summarise changed clusters within the remaining time budget
     const budgetEnd = t0 + Number(process.env.INGEST_BUDGET_MS || 40000);
     const sum = await summarizePending({ deadline: budgetEnd });
+    for (const id of sum.summarizedIds ?? []) touched.add(id);
 
     // 5b) Refresh the front page's "today in one line" (hourly, cheap)
     if (Date.now() < budgetEnd + 4000) await refreshTodayLine().catch((e) => errors.push(`todayline: ${(e as Error).message.slice(0, 120)}`));
@@ -129,9 +132,17 @@ export async function runIngest(trigger = "cron") {
     const trust = (!fullDue && !touched.size) ? { scored: 0, factchecked: 0, factcheckError: null as string | null } : await refreshTrust({ ids: fullDue ? undefined : [...touched], deadline: Math.max(Date.now() + 3000, budgetEnd + 6000) }).catch((e) => { errors.push(`trust: ${(e as Error).message.slice(0, 120)}`); return { scored: 0, factchecked: 0, factcheckError: null as string | null }; });
     if (trust.factcheckError) errors.push(`factcheck: ${trust.factcheckError}`);
 
-    // 6) Housekeeping
+    // 6) Housekeeping: prune all time-series & cache tables by retention window so Aiven's 1 GB disk stays small.
     await sql`delete from items where published_at < now() - interval '7 days'`;
     await sql`delete from clusters where last_updated < now() - interval '7 days'`;
+    await sql`delete from translations where not exists (select 1 from clusters c where c.id = translations.cluster_id)`;
+    await sql`delete from events where ts < now() - interval '35 days'`;
+    await sql`delete from ingest_runs where started_at < now() - interval '14 days'`;
+    await sql`delete from kv_cache where key not like 'ui:%' and (
+      ((key like 'wx2:%' or key like 'local:%') and updated_at < now() - interval '2 days')
+      or ((key like 'tr:%:trust:%' or key like 'tr:%:today:%' or key like 'otd2:%') and updated_at < now() - interval '7 days')
+      or updated_at < now() - interval '35 days'
+    )`;
 
     const stats = {
       fetched: fetched.length, fresh: fresh.length, new_items: newItems.length, clusters_created: created, items_joined: joined,
@@ -140,6 +151,7 @@ export async function runIngest(trigger = "cron") {
     };
     if ("errors" in sum && sum.errors?.length) errors.push(...sum.errors.map((e) => `summarize: ${e}`));
     await sql`update ingest_runs set finished_at = now(), ok = true, stats = ${sql.json(stats as never)}, errors = ${sql.json(errors.slice(0, 40) as never)} where id = ${run.id}`;
+    revalidateFeedCache();
     return { ok: true, ...stats, errors: errors.slice(0, 40) };
   } catch (e) {
     errors.push(`fatal: ${(e as Error).message}`);
@@ -148,9 +160,18 @@ export async function runIngest(trigger = "cron") {
   }
 }
 
-/** True if the newest successful run is older than `minutes` — used for lazy refresh on page views. */
+/**
+ * True if the newest run is older than `minutes` — used for lazy refresh on page views.
+ * Never caches `true`: returns `true` at most once per 2 minutes per instance so concurrent visitors
+ * cannot spawn a thundering herd of background `runIngest("lazy")` jobs.
+ */
 export async function isStale(minutes = 12) {
+  const key = `ingest:stale:${minutes}`;
+  if (memGet<boolean>(key, 2 * 60e3) === false) return false;
   await ensureSchema();
   const [r] = await sql<{ last: Date | null }[]>`select max(started_at) as last from ingest_runs`;
-  return !r?.last || Date.now() - new Date(r.last).getTime() > minutes * 60e3;
+  const stale = !r?.last || Date.now() - new Date(r.last).getTime() > minutes * 60e3;
+  // Arm a 2-min cooldown on this instance either way (fresh -> skip re-query; stale -> trigger once, then wait).
+  memSet(key, false);
+  return stale;
 }

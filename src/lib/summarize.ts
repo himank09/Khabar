@@ -57,7 +57,7 @@ ${clusters
 
 export async function summarizePending(opts: { maxClusters?: number; batchSize?: number; deadline?: number } = {}) {
   const { maxClusters = 36, batchSize = 6, deadline = Date.now() + 35000 } = opts;
-  if (!hasLLM()) return { summarized: 0, failed: 0, skipped: "no-llm" };
+  if (!hasLLM()) return { summarized: 0, failed: 0, summarizedIds: [] as number[], skipped: "no-llm" };
   // Prioritise stories that changed, have more sources, and are recent.
   const pending = await sql<{ id: string }[]>`
     select id from clusters
@@ -65,7 +65,7 @@ export async function summarizePending(opts: { maxClusters?: number; batchSize?:
       and (source_count + social_count >= 2 or summarized_at is null)
     order by (summarized_at is null) desc, (source_count * 2 + x_count + social_count) desc, last_updated desc
     limit ${maxClusters}`;
-  if (!pending.length) return { summarized: 0, failed: 0 };
+  if (!pending.length) return { summarized: 0, failed: 0, summarizedIds: [] as number[] };
   const ids = pending.map((p) => Number(p.id));
   const items = await sql<{ cluster_id: string; title: string; snippet: string; source_name: string; source_kind: string; published_at: Date }[]>`
     select cluster_id, title, snippet, source_name, source_kind, published_at from items
@@ -78,6 +78,7 @@ export async function summarizePending(opts: { maxClusters?: number; batchSize?:
   for (let i = 0; i < list.length; i += batchSize) batches.push(list.slice(i, i + batchSize));
 
   let summarized = 0, failed = 0;
+  const summarizedIds: number[] = [];
   const errors: string[] = [];
   // limited concurrency to stay inside free-tier rate limits
   const queue = [...batches];
@@ -107,6 +108,7 @@ export async function summarizePending(opts: { maxClusters?: number; batchSize?:
             summarized_count = ${c.items.length}, summarized_at = now()
             where id = ${c.id}`;
           summarized++;
+          summarizedIds.push(c.id);
         }
       } catch (e) {
         failed += batch.length;
@@ -115,5 +117,5 @@ export async function summarizePending(opts: { maxClusters?: number; batchSize?:
     }
   }
   await Promise.all([worker(), worker()]);
-  return { summarized, failed, errors: errors.slice(0, 5) };
+  return { summarized, failed, summarizedIds, errors: errors.slice(0, 5) };
 }

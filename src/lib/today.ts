@@ -1,8 +1,8 @@
 import { headers } from "next/headers";
 import { savedPlace } from "./loc";
-import { cached, getJson } from "./cache";
+import { cached, getJson, l1Cached } from "./cache";
 import { generate, hasLLM } from "./llm";
-import { sql } from "./db";
+import { ensureSchema, sql } from "./db";
 import { guard } from "./fallback";
 import { getFeed } from "./queries";
 
@@ -323,10 +323,14 @@ export async function getToday(): Promise<TodayInfo> {
 
 /** The page only reads the cached line, so rendering never waits on the LLM. */
 export async function getTodayLine(): Promise<string | null> {
-  return guard(async () => {
-    const [r] = await sql<{ value: string }[]>`select value from kv_cache where key = 'todayline' and updated_at > now() - interval '6 hours'`;
-    return r?.value ?? null;
-  }, () => null);
+  return guard(
+    () => l1Cached("todayline:read", 5 * 60e3, async () => {
+      await ensureSchema();
+      const [r] = await sql<{ value: string }[]>`select value from kv_cache where key = 'todayline' and updated_at > now() - interval '6 hours'`;
+      return r?.value ?? null;
+    }, { cacheNull: true }),
+    () => null,
+  );
 }
 
 /** A single vivid sentence that captures the day, written from the top stories. Refreshed by ingest at most hourly. */

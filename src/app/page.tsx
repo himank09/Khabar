@@ -13,7 +13,7 @@ import { ThemeSync } from "@/components/ThemeSync";
 import { Scores, TodayBand, TodayMini, TodaySkeleton } from "@/components/TodayBand";
 import { TranslationSeed } from "@/components/Translated";
 import { cachedCardTranslations } from "@/lib/translate";
-import { getFeed, lastIngest, type StoryCard as S } from "@/lib/queries";
+import { getFeed, getFeedDb, lastIngest, type StoryCard as S } from "@/lib/queries";
 import { geoFromHeaders, IN_STATES } from "@/lib/geo";
 import { savedPlace } from "@/lib/loc";
 import { NearPrompt } from "@/components/NearPrompt";
@@ -22,7 +22,8 @@ import { isStale, runIngest } from "@/lib/ingest";
 import { localHeadlines } from "@/lib/local";
 import { TABS } from "@/lib/tabs";
 import { RAIL_ORDER } from "@/lib/theme";
-import { sql } from "@/lib/db";
+import { ensureSchema, sql } from "@/lib/db";
+import { sharedCached } from "@/lib/cache";
 import { dbDown, guard } from "@/lib/fallback";
 import { timeAgo } from "@/lib/text";
 
@@ -30,10 +31,25 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 async function mostRead(): Promise<S[]> {
-  return guard(async () => {
-    const rows = await sql<{ cluster_id: string }[]>`select cluster_id from events where type in ('story_view','source_click') and cluster_id is not null and ts > now() - interval '24 hours' group by cluster_id order by count(distinct visitor_id) desc limit 5`;
-    return rows.length ? getFeed({ ids: rows.map((r) => Number(r.cluster_id)), limit: 5 }) : [];
-  }, () => []);
+  return guard(
+    () => sharedCached(["mostRead"], 180, ["khabar-feed"], async () => {
+      await ensureSchema();
+      const rows = await sql<{ cluster_id: string }[]>`select cluster_id from events where type in ('story_view','source_click') and cluster_id is not null and ts > now() - interval '24 hours' group by cluster_id order by count(distinct visitor_id) desc limit 5`;
+      return rows.length ? getFeedDb({ ids: rows.map((r) => Number(r.cluster_id)), limit: 5 }) : [];
+    }),
+    () => [],
+  );
+}
+
+async function developingStories(): Promise<S[]> {
+  return guard(
+    () => sharedCached(["developing"], 90, ["khabar-feed"], async () => {
+      await ensureSchema();
+      const rows = await sql<{ id: number }[]>`select id::int from clusters where last_updated > now() - interval '6 hours' and source_count <= 1 and (x_count + source_count) >= 1 order by last_updated desc limit 6`;
+      return rows.length ? getFeedDb({ ids: rows.map((x) => x.id), limit: 6 }) : [];
+    }),
+    () => [],
+  );
 }
 
 function SideBox({ title, children, dot }: { title: string; children: React.ReactNode; dot?: string }) {
@@ -62,9 +78,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   const geo = saved ? { country: saved.cc || null, region: null, city: saved.name } : ipGeo;
   const state = saved ? (saved.region?.split(",")[0].trim() || null) : ipGeo.country === "IN" && ipGeo.region ? IN_STATES[ipGeo.region] ?? null : null;
   let stories: S[] = [];
+  let pool: S[] = [];
   let local: Awaited<ReturnType<typeof localHeadlines>> = [];
-  if (q) stories = await getFeed({ q, limit: 50 });
-  else if (tab === "Near you") {
+  if (isFront) {
+    // One cached fetch serves both the top feed (first 60) and the per-section rails (pool of 220).
+    pool = await getFeed({ limit: 220 });
+    stories = pool.slice(0, 60);
+  } else if (q) {
+    stories = await getFeed({ q, limit: 50 });
+  } else if (tab === "Near you") {
     const place = geo.city || state;
     if (place) {
       const [a, b, l] = await Promise.all([getFeed({ location: place, limit: 20 }), state && state !== place ? getFeed({ location: state, limit: 20 }) : Promise.resolve([]), localHeadlines(place).catch(() => [])]);
@@ -73,13 +95,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
       local = l;
     }
     if (!stories.length) stories = await getFeed({ category: "India", limit: 30 });
-  } else stories = await getFeed({ category: tab === "For you" ? undefined : tab, limit: tab === "For you" ? 100 : 60 });
+  } else {
+    stories = await getFeed({ category: tab === "For you" ? undefined : tab, limit: tab === "For you" ? 100 : 60 });
+  }
 
-  const [run, popular, developing, pool] = await Promise.all([
+  const [run, popular, developing] = await Promise.all([
     lastIngest(),
     mostRead(),
-    guard(() => sql<{ id: number }[]>`select id::int from clusters where last_updated > now() - interval '6 hours' and source_count <= 1 and (x_count + source_count) >= 1 order by last_updated desc limit 6`.then((r) => (r.length ? getFeed({ ids: r.map((x) => x.id), limit: 6 }) : [])), () => [] as S[]),
-    isFront ? getFeed({ limit: 220 }) : Promise.resolve([] as S[]),
+    developingStories(),
   ]);
 
   // Front page: hero = top stories (prefer ones with a photo), rails = per-section, feed = the rest.

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { after } from "next/server";
-import { cached } from "./cache";
-import { sql } from "./db";
+import { cached, l1Cached } from "./cache";
+import { ensureSchema, sql } from "./db";
 import { dbDown } from "./fallback";
 import { generate, hasLLM, parseJsonLoose } from "./llm";
 import { EN, HI, langOf, makeT, type Dict } from "./i18n";
@@ -29,14 +29,22 @@ export async function getDict(code: string): Promise<Dict> {
   const key = `ui:${DICT_VERSION}:${lang.code}`;
   if (dbDown()) return EN;
   try {
-  const [hit] = await sql<{ value: Dict }[]>`select value from kv_cache where key = ${key}`;
-  if (hit) return hit.value;
-  // New strings were added since this language was last translated: serve the previous translation (new keys fall
-  // back to English) right away, and translate the new version in the background.
-  const [old] = await sql<{ value: Dict }[]>`select value from kv_cache where key like ${`ui:%:${lang.code}`} order by updated_at desc limit 1`;
-  // First visit in a brand-new language: English UI now (stories are still translated), native UI from the next page.
-  if (!inflight.has(key)) { inflight.add(key); after(() => translateDict(lang, key).then(() => undefined).catch(() => undefined).finally(() => inflight.delete(key))); }
-  return old ? { ...EN, ...old.value } : EN;
+    const hit = await l1Cached(`dict:${key}`, 30 * 60e3, async () => {
+      await ensureSchema();
+      const [row] = await sql<{ value: Dict }[]>`select value from kv_cache where key = ${key}`;
+      return row?.value ?? null;
+    });
+    if (hit) return hit;
+    // New strings were added since this language was last translated: serve the previous translation (new keys fall
+    // back to English) right away, and translate the new version in the background.
+    const old = await l1Cached(`dict-old:${lang.code}`, 60e3, async () => {
+      await ensureSchema();
+      const [row] = await sql<{ value: Dict }[]>`select value from kv_cache where key like ${`ui:%:${lang.code}`} order by updated_at desc limit 1`;
+      return row?.value ?? null;
+    }, { cacheNull: true });
+    // First visit in a brand-new language: English UI now (stories are still translated), native UI from the next page.
+    if (!inflight.has(key)) { inflight.add(key); after(() => translateDict(lang, key).then(() => undefined).catch(() => undefined).finally(() => inflight.delete(key))); }
+    return old ? { ...EN, ...old } : EN;
   } catch {
     return EN;
   }
