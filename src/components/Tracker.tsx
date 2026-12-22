@@ -30,8 +30,8 @@ export function Tracker({ clusterId, category, tags }: { clusterId?: number; cat
       track({ type: "dwell", cluster_id: clusterId, value: Math.min(sec, 1800), meta: { scroll: maxScroll } }, true);
       if (clusterId && category) learn(category, tags ?? [], sec);
     };
-    // heartbeat flush every 30s so long reads still count if the tab is killed
-    const hb = setInterval(() => { if (document.visibilityState === "visible") end(); }, 30_000);
+    // heartbeat flush every 2 min so long reads still count if the tab is killed without hammering the DB
+    const hb = setInterval(() => { if (document.visibilityState === "visible") end(); }, 120_000);
     addEventListener("pagehide", end);
     return () => { end(); clearInterval(hb); removeEventListener("visibilitychange", onVis); removeEventListener("scroll", onScroll); removeEventListener("pagehide", end); };
   }, [path, clusterId, category, tags]);

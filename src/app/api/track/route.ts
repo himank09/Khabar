@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ensureSchema, sql } from "@/lib/db";
+import { dbDown } from "@/lib/fallback";
 
 const ALLOWED = new Set(["page_view", "story_view", "story_open", "source_click", "dwell", "search", "tab_view", "ask", "eli5_toggle", "refresh_pill", "feedback_less", "feedback_mute", "feedback_hide"]);
 const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse|vercel-screenshot|facebookexternalhit|curl|wget|python/i;
@@ -12,7 +13,12 @@ function device(ua: string) {
 
 export async function POST(req: Request) {
   const ua = req.headers.get("user-agent") ?? "";
-  if (BOT.test(ua)) return new NextResponse(null, { status: 204 });
+  if (BOT.test(ua) || dbDown()) return new NextResponse(null, { status: 204 });
+  const origin = req.headers.get("origin");
+  const host = req.headers.get("host");
+  if (origin && host) {
+    try { if (new URL(origin).host !== host) return new NextResponse(null, { status: 403 }); } catch { return new NextResponse(null, { status: 403 }); }
+  }
   let body: { v?: string; s?: string; path?: string; ref?: string | null; events?: { type: string; cluster_id?: number; target?: string; value?: number; meta?: Record<string, unknown> }[] };
   try { body = await req.json(); } catch { return new NextResponse(null, { status: 400 }); }
   const events = (body.events ?? []).filter((e) => ALLOWED.has(e.type)).slice(0, 50);

@@ -27,7 +27,7 @@ async function retrieve(question: string, k = 8): Promise<StoryCard[]> {
   scored.sort((a, b) => b.score - a.score);
   const ids = scored.slice(0, k).filter((s) => s.score > 0.05).map((s) => s.id);
   if (!ids.length) return [];
-  const stories = await getFeed({ ids, limit: k });
+  const stories = await getFeed({ ids, limit: k, full: true });
   return ids.map((id) => stories.find((s) => s.id === id)).filter(Boolean) as StoryCard[];
 }
 

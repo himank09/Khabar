@@ -8,10 +8,24 @@ let lastError = "";
 /** Recompute trust for recently active stories (cheap, deterministic) and refresh fact-check lookups for the top few. */
 export async function refreshTrust(opts: { ids?: number[]; factcheckBudget?: number; deadline?: number } = {}) {
   const { factcheckBudget = 6, deadline = Date.now() + 8000 } = opts;
+  const targeted = Boolean(opts.ids?.length);
+  // On the hourly sweep, only pull clusters whose trust can actually still change:
+  // unscored, still labeled developing, summarized after last trust compute, within the 3h youth window (+1h),
+  // social-only within the 12h originRisk window (+1h), or high-importance stories due for a 6h fact-check refresh.
   const clusters = await sql<{ id: string; first_seen: Date; trust_llm: LlmTrust | null; factcheck: FactCheckHit[] | null; factcheck_at: Date | null; headline: string; importance: number }[]>`
-    select id, first_seen, trust_llm, factcheck, factcheck_at, headline, importance from clusters
-    where ${opts.ids?.length ? sql`id = any(${opts.ids})` : sql`last_updated > now() - interval '48 hours'`}
-    order by importance desc, last_updated desc limit 400`;
+    select id, first_seen, trust_llm, factcheck, factcheck_at, headline, importance
+    from clusters
+    where ${targeted
+      ? sql`id = any(${opts.ids!})`
+      : sql`last_updated > now() - interval '48 hours' and (
+          trust is null
+          or trust->>'label' = 'developing'
+          or (summarized_at is not null and (trust->>'computed_at' is null or (trust->>'computed_at')::timestamptz < summarized_at))
+          or first_seen > now() - interval '4 hours'
+          or (source_count = 0 and first_seen > now() - interval '13 hours')
+          or (importance >= 5 and (factcheck_at is null or factcheck_at < now() - interval '6 hours'))
+        )`}
+    order by importance desc, last_updated desc limit 200`;
   if (!clusters.length) return { scored: 0, factchecked: 0, factcheckError: null as string | null };
   const ids = clusters.map((c) => Number(c.id));
   const items = await sql<(TrustItem & { cluster_id: string })[]>`
@@ -42,10 +56,11 @@ export async function refreshTrust(opts: { ids?: number[]; factcheckBudget?: num
 
   let scored = 0;
   for (const c of clusters) {
-    const its = byId.get(Number(c.id));
+    const cid = Number(c.id);
+    const its = byId.get(cid);
     if (!its?.length) continue;
     const t = computeTrust({ items: its, firstSeen: c.first_seen, llm: c.trust_llm, factcheck: c.factcheck });
-    await sql`update clusters set trust = ${sql.json(t as never)} where id = ${Number(c.id)}`;
+    await sql`update clusters set trust = ${sql.json(t as never)} where id = ${cid}`;
     scored++;
   }
   return { scored, factchecked, factcheckError };

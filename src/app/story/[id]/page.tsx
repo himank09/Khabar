@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import { getRelated, getStory } from "@/lib/queries";
 import { CoverageBar, Favicon, TRUST_HEX, TrustBadge, VerifyMeter } from "@/components/Badges";
 import { TrustPanel } from "@/components/TrustPanel";
-import { sql } from "@/lib/db";
+import { ensureSchema, sql } from "@/lib/db";
+import { sharedCached } from "@/lib/cache";
 import { guard } from "@/lib/fallback";
 import { OutLink, Tracker } from "@/components/Tracker";
 import { StoryBody } from "@/components/StoryBody";
@@ -23,7 +24,9 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const s = await getStory(Number(id)).catch(() => null);
+  const numId = Number(id);
+  if (!Number.isSafeInteger(numId) || numId <= 0) return { title: "Story not found" };
+  const s = await getStory(numId).catch(() => null);
   if (!s) return { title: "Story not found" };
   return { title: s.cluster.headline, description: s.cluster.summary?.tldr ?? s.cluster.snippet, openGraph: { images: s.cluster.image ? [s.cluster.image] : [] } };
 }
@@ -42,13 +45,21 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 export default async function StoryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: raw } = await params;
   const id = Number(raw);
-  if (!Number.isFinite(id)) notFound();
+  if (!Number.isSafeInteger(id) || id <= 0) notFound();
   const data = await getStory(id);
   if (!data) notFound();
   const { cluster: c, items } = data;
   const related = await getRelated(id, c.tags, c.category);
   type TrustExtra = { trust_llm: import("@/lib/trust/engine").LlmTrust | null; factcheck: import("@/lib/trust/engine").FactCheckHit[] | null };
-  const [trustExtra] = id >= 9_000_000_000 ? [] : await guard<TrustExtra[]>(async () => [...(await sql<TrustExtra[]>`select trust_llm, factcheck from clusters where id = ${id}`)], () => []);
+  const [trustExtra] = id >= 9_000_000_000
+    ? []
+    : await guard<TrustExtra[]>(
+        () => sharedCached(["story-trust", String(id)], 120, ["khabar-feed"], async () => {
+          await ensureSchema();
+          return [...(await sql<TrustExtra[]>`select trust_llm, factcheck from clusters where id = ${id}`)];
+        }),
+        () => [],
+      );
   const outlets = items.filter((i) => i.source_kind === "rss" || i.source_kind === "gnews");
   const xPosts = items.filter((i) => i.source_kind === "x");
   const community = items.filter((i) => ["reddit", "hn", "bluesky"].includes(i.source_kind));

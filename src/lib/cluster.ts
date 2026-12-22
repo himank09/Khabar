@@ -43,22 +43,24 @@ export function mergeSig(sig: string[], add: string[]): string[] {
 
 /**
  * Active clusters that could match this batch. Only clusters sharing at least one headline word with a new item
- * (or named by an exact headline match) are pulled from the database, so each run downloads a few dozen centroids
- * instead of every active one. This keeps database transfer small on the free tier.
+ * (or named by an exact headline match) are pulled from the database, ordered by recency so fresh breaking stories
+ * are never evicted by older multi-item clusters.
  */
 export async function loadActiveClusters(words: string[], ids: number[] = []): Promise<ActiveCluster[]> {
   if (!words.length && !ids.length) return [];
   const rows = await sql<{ id: string; centroid: number[] | null; item_count: number; token_sig: string }[]>`
     select id, centroid, item_count, token_sig from clusters
     where last_updated > now() - interval '48 hours'
-      and (string_to_array(token_sig, ' ') && ${words}::text[] or id = any(${ids}))
-    order by last_updated desc limit 400`;
+      and (${words.length ? sql`string_to_array(token_sig, ' ') && ${words}::text[]` : sql`false`}
+        ${ids.length ? sql`or id = any(${ids})` : sql``})
+    order by ${ids.length ? sql`(id = any(${ids})) desc,` : sql``} last_updated desc
+    limit 300`;
   return rows.map((r) => ({ id: Number(r.id), centroid: r.centroid, n: r.item_count, sig: r.token_sig ? r.token_sig.split(" ") : [] }));
 }
 
-/** Centroids rounded to 4 decimals: same clustering, about half the bytes on every read. */
+/** Centroids rounded to 3 decimals: cosine delta <0.0005 on 256-d normalized vectors, smaller on the wire. */
 export function compact(v: number[] | null): number[] | null {
-  return v ? v.map((x) => Math.round(x * 1e4) / 1e4) : null;
+  return v ? v.map((x) => Math.round(x * 1e3) / 1e3) : null;
 }
 
 export async function refreshClusterStats(ids: number[]) {

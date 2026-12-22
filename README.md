@@ -158,7 +158,7 @@ flowchart LR
   CL --> SUM[Batched summaries, headlines, claims]
   CL --> TR[Trust engine + fact-checks]
   CL --> IMG[Pictures: og:image, Wikipedia, AI]
-  SUM & TR & IMG --> DB[(Neon Postgres)]
+  SUM & TR & IMG --> DB[(Aiven Free Postgres)]
   DB --> WEB[Next.js 16 on Vercel]
   WEB --> ASK[/api/ask/]
   WEB --> TRK[/api/track/] --> DB
@@ -182,7 +182,7 @@ score = (importance + 1.6·ln(1+outlets) + 0.5·ln(1+X+community) + 0.4·min(cre
 
 **Stack (all free tiers):**
 - **App:** Next.js 16 App Router on Vercel Hobby.
-- **Database:** Neon Postgres in Singapore, with embeddings stored as `real[]` (no pgvector needed).
+- **Database:** Aiven Free PostgreSQL (1 GB disk, no monthly egress cap; drop-in compatible with any Postgres), with embeddings stored as `real[]` (no pgvector needed).
 - **LLM:** Gemini free tier, with Groq as a fallback.
 - **Scheduler:** GitHub Actions.
 - **Free public APIs:** Open-Meteo, BigDataCloud, Wikimedia, Yahoo Finance and ESPN.
@@ -196,7 +196,7 @@ score = (importance + 1.6·ln(1+outlets) + 0.5·ln(1+X+community) + 0.4·min(cre
 |---|---|
 | **X's API is paid** | Three free strategies tried in order per account, with dead mirrors backed off for 30 minutes. The strategy that worked is recorded per run and shown in the admin dashboard. |
 | **GitHub cron stalled for hours** (I measured gaps of up to 7 hours overnight) | One long-running Actions job ingests on a fixed beat and re-dispatches itself before it times out, with a `*/15` cron as a safety net. Measured gaps since then: exactly on schedule. |
-| **Free database transfer ran low** (Neon's free tier allows 5 GB a month; the 5-minute loop used 80% in three days) | Each run now downloads only the clusters that share a word with the new headlines, stores vectors at 4 decimals, rescores trust for touched stories only (full pass hourly), and runs every 15 minutes. |
+| **Free database transfer ran low** (Neon's free tier hard-stops compute at 5 GB/month egress) | Switched to Aiven Free PostgreSQL (no monthly egress cap, 1 GB disk, tight pool `max: 1` per serverless instance for its 20-connection cap, read-only schema probe to avoid cold-start DDL locks), added shared Next.js + LRU L1 memory caching across feed, translations, and `kv_cache` reads, trimmed heavy JSONB fields from feed cards, switched browser polling and translation warming to IDs-only queries, narrowed hourly trust sweeps, stopped storing unread `items.embedding`, and pruned `translations`, `events`, `ingest_runs`, and `kv_cache` by prefix TTL. |
 | **Gemini free-tier rate limits** | Batched calls (6 summaries or 20 translations per call), summarising only when a story gains reports, runtime model discovery with fallback on 429 and 5xx errors, Groq as a backup, and extractive text when both are busy. |
 | **"Verified" badges that just count copies** | Corroboration is counted per *ownership group*, so sister outlets count once, with diversity, claim consistency and fact-checks on top. |
 | **Many stories had no picture** (Google News links carry none) | The article's own photo first, then the Wikipedia image of the story's main person or place, then a labelled AI illustration. Illustrations are never passed off as photos. |
@@ -231,7 +231,7 @@ docker compose up --build
 This starts Postgres, the site at **http://localhost:3000**, and a small scheduler that pulls fresh news every 5 minutes. The first ingest starts about 20 seconds after the site is up. The admin dashboard is at `/admin`, with the password `khabar-admin` unless you set `ADMIN_PASSWORD` in `.env`.
 
 ### Option B: Node.js
-You need Node.js 20+ and a Postgres database (a free [Neon](https://neon.tech) database works).
+You need Node.js 20+ and a Postgres database (a free [Aiven](https://aiven.io) PostgreSQL instance works with no credit card and no monthly egress cap).
 ```bash
 git clone https://github.com/himank09/Khabar.git && cd Khabar
 cp .env.example .env.local    # fill in DATABASE_URL, ADMIN_PASSWORD, CRON_SECRET, and ideally GEMINI_API_KEY
@@ -243,7 +243,7 @@ curl -H "Authorization: Bearer YOUR_CRON_SECRET" http://localhost:3000/api/cron/
 
 ### Deploy your own copy for free
 1. Import the repo into Vercel.
-2. Add a Neon database and set the variables from `.env.example`.
+2. Create a free PostgreSQL service on [Aiven](https://aiven.io) (no credit card, no egress cap) and set the variables from `.env.example` (`DATABASE_URL`, and optionally `DATABASE_CA_CERT` from Aiven's CA certificate).
 3. Add `CRON_SECRET` and `KHABAR_URL` as GitHub Actions secrets so the 15-minute loop can run.
 
 Every key is free: Gemini from [AI Studio](https://aistudio.google.com), and optionally Groq and a Google Cloud key for Fact Check Tools.

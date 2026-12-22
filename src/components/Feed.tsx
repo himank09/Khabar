@@ -42,17 +42,17 @@ export function Feed({ initial, tab, q, city, updatedAt }: { initial: S[]; tab: 
     else track({ type: "tab_view", target: tab });
   }, [tab, q]);
 
-  // poll for new stories every 60s; show a pill instead of shifting content under the reader
+  // poll for new story IDs every 3 min; show a pill instead of shifting content under the reader
   useEffect(() => {
     const known = new Set(initial.map((s) => s.id));
     const iv = setInterval(async () => {
       if (document.visibilityState !== "visible") return;
       try {
-        const r = await fetch(`/api/feed?tab=${encodeURIComponent(tab === "For you" ? "Top" : tab)}`, { cache: "no-store" });
+        const r = await fetch(`/api/feed?tab=${encodeURIComponent(tab === "For you" ? "Top" : tab)}&idsOnly=1`);
         const d: { stories: { id: number }[] } = await r.json();
         setFresh(d.stories.slice(0, 20).filter((s) => !known.has(s.id)).length);
       } catch {}
-    }, 60_000);
+    }, 180_000);
     return () => clearInterval(iv);
   }, [initial, tab]);
 
